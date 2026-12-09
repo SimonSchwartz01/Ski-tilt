@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ski Tilt</title>
+<meta name="claude:search" content="A top-down skiing game played by moving your phone. Tilt to steer, twist the phone to spin off ramps, and land sideways to grind rails. Similar to a trick-skiing arcade game with motion controls, with touch controls as a fallback.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef2f6;--fg:#10151b;--card:#ffffff;--accent:#1e6fff;--muted:#5b6672;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--fg:#f1f4f7;--card:#1b242e;--muted:#9aa6b2}}
+:root[data-theme="dark"]{--bg:#10161d;--fg:#f1f4f7;--card:#1b242e;--muted:#9aa6b2}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;position:relative}
+canvas{display:block;width:100%;height:100%}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)}
+.card{background:var(--card);color:var(--fg);border-radius:18px;padding:22px;max-width:340px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.15)}
+h1{margin:0 0 8px;font-size:26px}
+ul{padding-left:18px;margin:10px 0;line-height:1.5;font-size:15px}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;background:var(--accent);color:#fff;padding:14px;width:100%;font-size:17px}
+#note{font-size:13px;color:var(--muted);margin-top:10px;min-height:16px}
+.sp{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:50%;background:var(--accent);color:#fff;font-size:34px;display:none;align-items:center;justify-content:center;opacity:.8}
+#sl{left:20px}#sr{right:20px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="cal" style="display:none;position:absolute;top:8px;right:8px;width:auto;padding:8px 12px;font-size:14px;z-index:5">Recenter</button>
+<div class="sp" id="sl">↺</div><div class="sp" id="sr">↻</div>
+<div id="menu"><div class="card">
+<h1>Ski Tilt ⛷️</h1>
+<div style="color:var(--muted);font-size:15px">Hold your phone flat like a tray, screen up.</div>
+<ul>
+<li>Tilt left or right to steer</li>
+<li>Hit an orange ramp and <b>pop</b>: snap the top edge of the phone up, or give it a quick jerk. No tossing needed</li>
+<li>Twist the phone flat to spin</li>
+<li>Land sideways (90°) on a rail, or facing forward on snow</li>
+</ul>
+<label><input type="checkbox" id="flick" checked> Require a pop to jump (untick for auto-jump)</label>
+<label>Steer by: <select id="axis"><option value="roll">Leaning left/right</option><option value="pitch">Tipping forward/back</option></select></label>
+<button id="go">Start</button>
+<div id="note"></div>
+</div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=0,H=0;
+function resize(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+const bg=()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#eef2f6';
+
+// Input
+let tilt=0,rate=0,flickUntil=0,popStr=0,gotMotion=false,fallback=false,targetX=null,btn=0;
+let axis='roll',neutral=0,calibrate=true;
+function onMotion(e){
+  const rr=e.rotationRate||{},a=e.acceleration||{};
+  if(rr.alpha!=null||a.x!=null)gotMotion=true;
+  if(rr.alpha!=null)rate=rr.alpha;
+  // Pop = quick tip of the phone (beta rate) OR a light jerk. Either one counts.
+  const tipRate=axis==='pitch'?0:Math.abs(rr.beta||0)/130;
+  const s=Math.max(tipRate,Math.hypot(a.x||0,a.y||0,a.z||0)/3.5);
+  popStr=Math.max(popStr,s);
+  if(s>=1)flickUntil=performance.now()+500;
+}
+function onOrient(e){
+  const v=axis==='pitch'?e.beta:e.gamma;
+  if(v==null)return;
+  gotMotion=true;
+  if(calibrate){neutral=v;calibrate=false}
+  tilt=v-neutral;
+}
+async function enableMotion(){
+  try{
+    if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){
+      if(await DeviceMotionEvent.requestPermission()!=='granted')return false;
+    }
+  }catch(e){return false}
+  addEventListener('devicemotion',onMotion);
+  addEventListener('deviceorientation',onOrient);
+  return true;
+}
+cv.addEventListener('pointermove',e=>{if(fallback)targetX=e.clientX-cv.getBoundingClientRect().left});
+cv.addEventListener('pointerdown',e=>{if(fallback){targetX=e.clientX-cv.getBoundingClientRect().left;flickUntil=performance.now()+500}});
+for(const [id,d] of [['sl',-1],['sr',1]]){
+  const el=document.getElementById(id);
+  el.addEventListener('pointerdown',e=>{e.stopPropagation();btn=d});
+  el.addEventListener('pointerup',()=>btn=0);el.addEventListener('pointercancel',()=>btn=0);
+}
+
+// Game
+const AIR=1.0;
+let st='ground',objs=[],dots=[],parts=[],spawnT=1,airT=0,spin=0,grindT=0,wipeT=0,grace=0,score=0,sp=340,msg='Tilt to steer',needFlick=true,last=0,running=false;
+const sk={x:0,y:0,rot:0,sc:1,col:'#1e6fff'};
+for(let i=0;i<50;i++)dots.push({x:Math.random(),y:Math.random()});
+
+function add(k,x,y){objs.push(k==='ramp'?{k,x,y,w:80,h:50}:k==='rail'?{k,x,y,w:10,h:180}:{k,x,y,w:34,h:34})}
+function spawn(){
+  const x=60+Math.random()*(W-120),r=Math.floor(Math.random()*10),top=-80;
+  if(r<8)add('ramp',x,top);
+  if(r<5||r>=8)add('rail',x,top-sp*AIR);
+  for(let i=0;i<2;i++){
+    let tx=40+Math.random()*(W-80);
+    if(Math.abs(tx-x)<90)tx=(x<W/2)?x+130:x-130;
+    add('tree',Math.max(30,Math.min(W-30,tx)),top-120-Math.random()*220);
+  }
+}
+function hit(k,padX){return objs.find(o=>o.k===k&&Math.abs(o.x-sk.x)<o.w/2+padX&&Math.abs(o.y-sk.y)<o.h/2+22)}
+function wipe(t){st='wipeout';wipeT=1.1;sk.col='#e5484d';msg=t;sp=340;if(navigator.vibrate)navigator.vibrate(200)}
+function land(){
+  sk.sc=1;
+  const a=Math.abs(spin)%180,side=Math.abs(a-90),straight=Math.min(a,180-a);
+  const trick=Math.round(Math.abs(spin)/90)*90,rail=hit('rail',34);
+  if(rail){
+    if(side<40){
+      st='grind';sk.x=rail.x;sk.rot=90;
+      grindT=(sk.y-rail.y+rail.h/2)/sp;
+      score+=150+trick/2;msg=trick+'° to rail!';
+    }else wipe('Bad rail landing');
+  }else if(hit('tree',4))wipe('Landed in a tree!');
+  else if(straight<40){
+    st='ground';sk.rot=0;grace=0.3;
+    score+=50+trick/2;msg=trick===0?'Clean':trick+'° landed';
+  }else wipe('Sketchy landing');
+}
+
+function update(dt){
+  const now=performance.now();
+  popStr=Math.max(0,popStr-dt*2.5);
+  if(st!=='grind'){
+    if(fallback){if(targetX!=null)sk.x+=(targetX-sk.x)*Math.min(1,10*dt)}
+    else sk.x+=Math.max(-1,Math.min(1,(Math.abs(tilt)<3?0:tilt)/25))*900*dt;
+    sk.x=Math.max(20,Math.min(W-20,sk.x));
+  }
+  if(st!=='wipeout')sp=Math.min(480,sp+dt*6);
+  const v=st==='wipeout'?120:sp;
+  for(const o of objs)o.y+=v*dt;
+  objs=objs.filter(o=>o.y<H+250);
+  for(const d of dots){d.y+=v*dt/H;if(d.y>1){d.y=0;d.x=Math.random()}}
+  for(const q of parts){q.y+=(v+q.vy)*dt;q.x+=q.vx*dt;q.l-=dt*2.2}
+  parts=parts.filter(q=>q.l>0);
+  if(st==='ground'||st==='grind'){
+    for(let i=0;i<2;i++)parts.push({x:sk.x+(Math.random()-.5)*14,y:sk.y+26,vx:(Math.random()-.5)*60,vy:Math.random()*40,l:1});
+  }
+  spawnT-=dt;if(spawnT<=0){spawn();spawnT=1.6+Math.random()*.8}
+  grace-=dt;
+  if(st==='ground'){
+    if(grace<=0){
+      if(hit('ramp',9)){
+        if(!needFlick||now<flickUntil){st='air';airT=0;spin=0;msg='Spin it!'}
+        else msg='Pop it on the ramp!';
+      }else if(hit('rail',9))wipe('Hit a rail!');
+      else if(hit('tree',2))wipe('Tree!');
+    }
+  }else if(st==='air'){
+    airT+=dt;
+    spin+=(fallback?btn*500:rate*1.2)*dt;
+    sk.rot=spin;
+    sk.sc=1+0.7*Math.sin(Math.PI*Math.min(airT/AIR,1));
+    if(airT>=AIR)land();
+  }else if(st==='grind'){
+    grindT-=dt;if(grindT<=0){st='ground';sk.rot=0;grace=0.3}
+  }else if(st==='wipeout'){
+    wipeT-=dt;if(wipeT<=0){st='ground';grace=1;sk.col='#1e6fff';sk.rot=0}
+  }
+}
+
+function drawSkier(){
+  ctx.save();ctx.translate(sk.x,sk.y);ctx.rotate(sk.rot*Math.PI/180);ctx.scale(sk.sc,sk.sc);
+  // skis
+  ctx.fillStyle='#22272e';ctx.fillRect(-12,-30,6,62);ctx.fillRect(6,-30,6,62);
+  ctx.fillStyle='#e5484d';ctx.fillRect(-12,-30,6,9);ctx.fillRect(6,-30,6,9);
+  // poles
+  ctx.strokeStyle='#9aa3ad';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(-13,-2);ctx.lineTo(-22,24);ctx.moveTo(13,-2);ctx.lineTo(22,24);ctx.stroke();
+  // arms
+  ctx.strokeStyle=sk.col;ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();
+  ctx.moveTo(-9,2);ctx.lineTo(-13,-2);ctx.moveTo(9,2);ctx.lineTo(13,-2);ctx.stroke();
+  // torso
+  ctx.fillStyle=sk.col;ctx.beginPath();ctx.ellipse(0,4,12,8,0,0,7);ctx.fill();
+  // helmet + goggles
+  ctx.fillStyle='#f1f3f5';ctx.beginPath();ctx.arc(0,-5,7.5,0,7);ctx.fill();
+  ctx.fillStyle='#339af0';ctx.fillRect(-5.5,-12,11,3.5);
+  ctx.restore();
+}
+
+function draw(){
+  const now=performance.now(),cs=getComputedStyle(document.documentElement);
+  ctx.fillStyle=bg();ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(120,140,160,.35)';
+  for(const d of dots)ctx.fillRect(d.x*W,d.y*H,3,3);
+  for(const o of objs){
+    if(o.k==='ramp'){
+      ctx.fillStyle='#f59f00';ctx.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);
+      ctx.fillStyle='#d9480f';ctx.fillRect(o.x-o.w/2,o.y+o.h/2-9,o.w,9);
+    }else if(o.k==='rail'){
+      ctx.fillStyle='#6b7785';ctx.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);
+      ctx.fillStyle='#3d4650';
+      for(let i=0;i<4;i++)ctx.fillRect(o.x-9,o.y-o.h/2+i*55,18,5);
+    }else{
+      ctx.fillStyle='#2b8a3e';ctx.beginPath();ctx.arc(o.x,o.y,17,0,7);ctx.fill();
+      ctx.fillStyle='#37b24d';ctx.beginPath();ctx.arc(o.x,o.y,9,0,7);ctx.fill();
+    }
+  }
+  for(const q of parts){ctx.fillStyle='rgba(255,255,255,'+Math.max(0,q.l)*.9+')';ctx.fillRect(q.x,q.y,3,3)}
+  if(st==='air'){ctx.fillStyle='rgba(0,0,0,.15)';ctx.beginPath();ctx.ellipse(sk.x+14,sk.y+18,12,26,0,0,7);ctx.fill()}
+  drawSkier();
+  const fg=cs.getPropertyValue('--fg').trim()||'#111';
+  ctx.fillStyle=fg;ctx.textAlign='center';
+  ctx.font='700 20px -apple-system,system-ui,sans-serif';
+  ctx.fillText('Score '+Math.round(score),W/2,34);
+  ctx.font='16px -apple-system,system-ui,sans-serif';
+  ctx.fillText(msg,W/2,58);
+  if(st==='air'){ctx.font='700 40px -apple-system,system-ui,sans-serif';ctx.fillText(Math.round(Math.abs(spin))+'°',W/2,110)}
+  ctx.fillStyle=fg;ctx.font='12px -apple-system,system-ui,sans-serif';
+  ctx.fillText(fallback?'Sensors: none (touch mode)':'Sensors OK, tilt '+Math.round(tilt)+'°',W/2,H-62);
+  // pop meter
+  if(!fallback){
+    const bw=140,bx=W/2-bw/2,by=H-34;
+    ctx.fillStyle='rgba(120,140,160,.3)';ctx.fillRect(bx,by,bw,10);
+    ctx.fillStyle=now<flickUntil?'#2f9e44':'#1e6fff';ctx.fillRect(bx,by,bw*Math.min(1,popStr),10);
+    ctx.fillStyle=fg;ctx.font='12px -apple-system,system-ui,sans-serif';
+    ctx.fillText(now<flickUntil?'POP!':'pop meter (fill it to jump)',W/2,by-6);
+  }
+}
+
+function loop(t){
+  if(!running)return;
+  const dt=Math.min((t-last)/1000||0,1/30);last=t;
+  update(dt);draw();requestAnimationFrame(loop);
+}
+
+document.getElementById('go').addEventListener('click',async()=>{
+  const note=document.getElementById('note');
+  needFlick=document.getElementById('flick').checked;
+  axis=document.getElementById('axis').value;calibrate=true;
+  note.textContent='Checking motion sensors…';
+  const ok=await enableMotion();
+  sk.x=W/2;sk.y=H*0.72;
+  running=true;last=performance.now();
+  document.getElementById('menu').style.display='none';
+  document.getElementById('cal').style.display='block';
+  document.getElementById('cal').onclick=()=>{calibrate=true};
+  requestAnimationFrame(loop);
+  setTimeout(()=>{
+    if(!ok||!gotMotion){
+      fallback=true;targetX=sk.x;msg=ok?'No motion data. Touch mode on':'Motion blocked. Touch mode on';
+      document.getElementById('sl').style.display='flex';
+      document.getElementById('sr').style.display='flex';
+    }
+  },1500);
+});
+</script>
+</body>
+</html>
