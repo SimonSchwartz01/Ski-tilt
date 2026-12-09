@@ -3,20 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>Ski Tilt</title>
-<meta name="claude:search" content="A top-down skiing game played by moving your phone. Tilt to steer, twist the phone to spin off ramps, and land sideways to grind rails. Similar to a trick-skiing arcade game with motion controls, with touch controls as a fallback.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#eef2f6;--fg:#10151b;--card:#ffffff;--accent:#1e6fff;--muted:#5b6672;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--fg:#f1f4f7;--card:#1b242e;--muted:#9aa6b2}}
-:root[data-theme="dark"]{--bg:#10161d;--fg:#f1f4f7;--card:#1b242e;--muted:#9aa6b2}
+:root{--bg:#eef2f6;--fg:#10151b;--card:#ffffff;--accent:#1769ff;--muted:#5b6672;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#10161d;--fg:#f1f4f7;--card:#1b242e;--muted:#9aa6b2}}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;position:relative}
 canvas{display:block;width:100%;height:100%}
 #menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)}
 .card{background:var(--card);color:var(--fg);border-radius:18px;padding:22px;max-width:340px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.15)}
 h1{margin:0 0 8px;font-size:26px}
-ul{padding-left:18px;margin:10px 0;line-height:1.5;font-size:15px}
-label{display:block;font-size:14px;color:var(--muted);margin:10px 0}
+ul{padding-left:18px;margin:10px 0 16px;line-height:1.5;font-size:15px}
 button{font:inherit;font-weight:600;border:0;border-radius:12px;background:var(--accent);color:#fff;padding:14px;width:100%;font-size:17px}
 #note{font-size:13px;color:var(--muted);margin-top:10px;min-height:16px}
 .sp{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:50%;background:var(--accent);color:#fff;font-size:34px;display:none;align-items:center;justify-content:center;opacity:.8}
@@ -25,19 +22,16 @@ button{font:inherit;font-weight:600;border:0;border-radius:12px;background:var(-
 </head>
 <body>
 <canvas id="c"></canvas>
-<button id="cal" style="display:none;position:absolute;top:8px;right:8px;width:auto;padding:8px 12px;font-size:14px;z-index:5">Recenter</button>
 <div class="sp" id="sl">↺</div><div class="sp" id="sr">↻</div>
 <div id="menu"><div class="card">
 <h1>Ski Tilt ⛷️</h1>
-<div style="color:var(--muted);font-size:15px">Hold your phone flat like a tray, screen up.</div>
+<div style="color:var(--muted);font-size:15px">First-person rail line. Hold the phone upright, like you are looking down the run.</div>
 <ul>
-<li>Tilt left or right to steer</li>
-<li>Hit an orange ramp and <b>pop</b>: snap the top edge of the phone up, or give it a quick jerk. No tossing needed</li>
-<li>Twist the phone flat to spin</li>
-<li>Land sideways (90°) on a rail, or facing forward on snow</li>
+<li>You ride straight. No steering</li>
+<li><b>Pop</b> (snap the top of the phone back) on the blue-painted kicker to launch</li>
+<li><b>Twist</b> the phone like a steering wheel to spin in the air</li>
+<li>Land <b>sideways (90°)</b> on each rail: tube, skinny, cannon</li>
 </ul>
-<label><input type="checkbox" id="flick" checked> Require a pop to jump (untick for auto-jump)</label>
-<label>Steer by: <select id="axis"><option value="roll">Leaning left/right</option><option value="pitch">Tipping forward/back</option></select></label>
 <button id="go">Start</button>
 <div id="note"></div>
 </div></div>
@@ -46,27 +40,16 @@ const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 let W=0,H=0;
 function resize(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',resize);resize();
-const bg=()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#eef2f6';
 
-// Input
-let tilt=0,rate=0,flickUntil=0,popStr=0,gotMotion=false,fallback=false,targetX=null,btn=0;
-let axis='roll',neutral=0,calibrate=true;
+// ---------- Input ----------
+let rate=0,pop=false,popLock=0,gotMotion=false,fallback=false,btn=0;
 function onMotion(e){
   const rr=e.rotationRate||{},a=e.acceleration||{};
   if(rr.alpha!=null||a.x!=null)gotMotion=true;
   if(rr.alpha!=null)rate=rr.alpha;
-  // Pop = quick tip of the phone (beta rate) OR a light jerk. Either one counts.
-  const tipRate=axis==='pitch'?0:Math.abs(rr.beta||0)/130;
-  const s=Math.max(tipRate,Math.hypot(a.x||0,a.y||0,a.z||0)/3.5);
-  popStr=Math.max(popStr,s);
-  if(s>=1)flickUntil=performance.now()+500;
-}
-function onOrient(e){
-  const v=axis==='pitch'?e.beta:e.gamma;
-  if(v==null)return;
-  gotMotion=true;
-  if(calibrate){neutral=v;calibrate=false}
-  tilt=v-neutral;
+  const s=Math.max(Math.abs(rr.beta||0)/130,Math.hypot(a.x||0,a.y||0,a.z||0)/3.5);
+  const now=performance.now();
+  if(s>=1&&now>popLock){pop=true;popLock=now+400}
 }
 async function enableMotion(){
   try{
@@ -75,150 +58,193 @@ async function enableMotion(){
     }
   }catch(e){return false}
   addEventListener('devicemotion',onMotion);
-  addEventListener('deviceorientation',onOrient);
   return true;
 }
-cv.addEventListener('pointermove',e=>{if(fallback)targetX=e.clientX-cv.getBoundingClientRect().left});
-cv.addEventListener('pointerdown',e=>{if(fallback){targetX=e.clientX-cv.getBoundingClientRect().left;flickUntil=performance.now()+500}});
+cv.addEventListener('pointerdown',()=>{
+  if(st==='done'&&doneT>1){reset();return}
+  if(fallback)pop=true;
+});
 for(const [id,d] of [['sl',-1],['sr',1]]){
   const el=document.getElementById(id);
   el.addEventListener('pointerdown',e=>{e.stopPropagation();btn=d});
   el.addEventListener('pointerup',()=>btn=0);el.addEventListener('pointercancel',()=>btn=0);
 }
 
-// Game
-const AIR=1.0;
-let st='ground',objs=[],dots=[],parts=[],spawnT=1,airT=0,spin=0,grindT=0,wipeT=0,grace=0,score=0,sp=340,msg='Tilt to steer',needFlick=true,last=0,running=false;
-const sk={x:0,y:0,rot:0,sc:1,col:'#1e6fff'};
-for(let i=0;i<50;i++)dots.push({x:Math.random(),y:Math.random()});
-
-function add(k,x,y){objs.push(k==='ramp'?{k,x,y,w:80,h:50}:k==='rail'?{k,x,y,w:10,h:180}:{k,x,y,w:34,h:34})}
-function spawn(){
-  const x=60+Math.random()*(W-120),r=Math.floor(Math.random()*10),top=-80;
-  if(r<8)add('ramp',x,top);
-  if(r<5||r>=8)add('rail',x,top-sp*AIR);
-  for(let i=0;i<2;i++){
-    let tx=40+Math.random()*(W-80);
-    if(Math.abs(tx-x)<90)tx=(x<W/2)?x+130:x-130;
-    add('tree',Math.max(30,Math.min(W-30,tx)),top-120-Math.random()*220);
-  }
+// ---------- Course (metres) ----------
+const KICK=[[45,51],[95,101],[145,151]],KH=1.1,KX=4;
+const RAILS=[
+  {n:'Tube',z0:58,z1:72,h:.5,r:.3,c:'#7d8c9a',hl:'#d3dde6'},
+  {n:'Skinny',z0:108,z1:122,h:.5,r:.05,c:'#20242a',hl:'#6b7480'},
+  {n:'Cannon',z0:158,z1:172,h:.6,r:.2,c:'#2f4a73',hl:'#7ea0d0',cannon:true}
+];
+const END=192;
+const rnd=n=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)};
+const trees=[];
+for(let zz=-10;zz<230;zz+=4.5){
+  for(const sg of [-1,1])trees.push({x:sg*(8+rnd(zz*sg+3)*22),z:zz+rnd(zz+sg)*3,h:5+rnd(zz*2+sg)*5});
 }
-function hit(k,padX){return objs.find(o=>o.k===k&&Math.abs(o.x-sk.x)<o.w/2+padX&&Math.abs(o.y-sk.y)<o.h/2+22)}
-function wipe(t){st='wipeout';wipeT=1.1;sk.col='#e5484d';msg=t;sp=340;if(navigator.vibrate)navigator.vibrate(200)}
+const ridge=[];for(let i=0;i<60;i++)ridge.push(rnd(i+9)*0.04+0.012);
+
+// ---------- State ----------
+let st='run',z=0,v=0,airT=0,airDur=1,hMax=1,spin=0,disp=0,target=0,grindR=null,wipeT=0,grace=0,score=0,msg='',roll=0,doneT=0,last=0,running=false;
+function reset(){z=0;v=0;st='run';airT=0;spin=0;disp=0;target=0;grindR=null;wipeT=0;grace=0;score=0;roll=0;doneT=0;pop=false;msg='Pop on the blue kicker!'}
+reset();
+
+function wipe(t){st='wipe';wipeT=1.3;v=3;msg=t;if(navigator.vibrate)navigator.vibrate(250)}
+function norm(a,m){a%=m;if(a>m/2)a-=m;if(a<-m/2)a+=m;return a}
 function land(){
-  sk.sc=1;
   const a=Math.abs(spin)%180,side=Math.abs(a-90),straight=Math.min(a,180-a);
-  const trick=Math.round(Math.abs(spin)/90)*90,rail=hit('rail',34);
-  if(rail){
-    if(side<40){
-      st='grind';sk.x=rail.x;sk.rot=90;
-      grindT=(sk.y-rail.y+rail.h/2)/sp;
-      score+=150+trick/2;msg=trick+'° to rail!';
-    }else wipe('Bad rail landing');
-  }else if(hit('tree',4))wipe('Landed in a tree!');
-  else if(straight<40){
-    st='ground';sk.rot=0;grace=0.3;
-    score+=50+trick/2;msg=trick===0?'Clean':trick+'° landed';
+  const trick=Math.round(Math.abs(spin)/90)*90,r=RAILS.find(r=>z>=r.z0&&z<=r.z1);
+  pop=false;
+  if(r){
+    if(side<45){st='grind';grindR=r;disp=norm(Math.round(spin/90)*90,360);target=disp;score+=150+trick/2;msg=trick+'° onto the '+r.n+'!'}
+    else wipe('Bad landing on the '+r.n);
+  }else if(straight<45){
+    st='run';grace=.25;disp=norm(spin,180);target=0;score+=40+trick/3;msg=trick?trick+'° landed':'Clean landing';
   }else wipe('Sketchy landing');
 }
 
 function update(dt){
-  const now=performance.now();
-  popStr=Math.max(0,popStr-dt*2.5);
-  if(st!=='grind'){
-    if(fallback){if(targetX!=null)sk.x+=(targetX-sk.x)*Math.min(1,10*dt)}
-    else sk.x+=Math.max(-1,Math.min(1,(Math.abs(tilt)<3?0:tilt)/25))*900*dt;
-    sk.x=Math.max(20,Math.min(W-20,sk.x));
-  }
-  if(st!=='wipeout')sp=Math.min(480,sp+dt*6);
-  const v=st==='wipeout'?120:sp;
-  for(const o of objs)o.y+=v*dt;
-  objs=objs.filter(o=>o.y<H+250);
-  for(const d of dots){d.y+=v*dt/H;if(d.y>1){d.y=0;d.x=Math.random()}}
-  for(const q of parts){q.y+=(v+q.vy)*dt;q.x+=q.vx*dt;q.l-=dt*2.2}
-  parts=parts.filter(q=>q.l>0);
-  if(st==='ground'||st==='grind'){
-    for(let i=0;i<2;i++)parts.push({x:sk.x+(Math.random()-.5)*14,y:sk.y+26,vx:(Math.random()-.5)*60,vy:Math.random()*40,l:1});
-  }
-  spawnT-=dt;if(spawnT<=0){spawn();spawnT=1.6+Math.random()*.8}
-  grace-=dt;
-  if(st==='ground'){
-    if(grace<=0){
-      if(hit('ramp',9)){
-        if(!needFlick||now<flickUntil){st='air';airT=0;spin=0;msg='Spin it!'}
-        else msg='Pop it on the ramp!';
-      }else if(hit('rail',9))wipe('Hit a rail!');
-      else if(hit('tree',2))wipe('Tree!');
-    }
-  }else if(st==='air'){
-    airT+=dt;
-    spin+=(fallback?btn*500:rate*1.2)*dt;
-    sk.rot=spin;
-    sk.sc=1+0.7*Math.sin(Math.PI*Math.min(airT/AIR,1));
-    if(airT>=AIR)land();
+  if(st!=='wipe'&&st!=='done')v=Math.min(14,v+6*dt);
+  z+=v*dt;grace-=dt;
+  roll+=((st==='wipe'?0.4:0)-roll)*Math.min(1,6*dt);
+  if(st==='air'){
+    pop=false;airT+=dt;spin+=(fallback?btn*500:rate*1.2)*dt;disp=spin;
+    if(airT>=airDur)land();
   }else if(st==='grind'){
-    grindT-=dt;if(grindT<=0){st='ground';sk.rot=0;grace=0.3}
-  }else if(st==='wipeout'){
-    wipeT-=dt;if(wipeT<=0){st='ground';grace=1;sk.col='#1e6fff';sk.rot=0}
-  }
+    if(z>=grindR.z1){st='run';grace=.3;target=0;msg='Off the '+grindR.n+'. Nice!'}
+  }else if(st==='wipe'){
+    wipeT-=dt;
+    if(wipeT<=0){
+      st='run';grace=.6;target=0;
+      const r=RAILS.find(r=>z>r.z0-1&&z<r.z1);if(r)z=r.z1+1;
+    }
+  }else if(st==='run'){
+    if(pop&&grace<=0){
+      pop=false;
+      const onK=KICK.some(k=>z>=k[0]-1&&z<=k[1]+1);
+      st='air';airT=0;spin=0;airDur=onK?1.0:.6;hMax=onK?1.6:.6;msg=onK?'Spin it!':'Ollie';
+    }else if(grace<=0&&RAILS.some(r=>z>r.z0-.3&&z<r.z1))wipe('Hit the rail! Pop first');
+    if(z>=END){st='done';doneT=0;msg='Run complete'}
+  }else if(st==='done'){v=Math.max(0,v-8*dt);doneT+=dt}
+  if(st!=='air')disp+=(target-disp)*Math.min(1,8*dt);
 }
 
-function drawSkier(){
-  ctx.save();ctx.translate(sk.x,sk.y);ctx.rotate(sk.rot*Math.PI/180);ctx.scale(sk.sc,sk.sc);
-  // skis
-  ctx.fillStyle='#22272e';ctx.fillRect(-12,-30,6,62);ctx.fillRect(6,-30,6,62);
-  ctx.fillStyle='#e5484d';ctx.fillRect(-12,-30,6,9);ctx.fillRect(6,-30,6,9);
-  // poles
-  ctx.strokeStyle='#9aa3ad';ctx.lineWidth=2;ctx.beginPath();
-  ctx.moveTo(-13,-2);ctx.lineTo(-22,24);ctx.moveTo(13,-2);ctx.lineTo(22,24);ctx.stroke();
-  // arms
-  ctx.strokeStyle=sk.col;ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();
-  ctx.moveTo(-9,2);ctx.lineTo(-13,-2);ctx.moveTo(9,2);ctx.lineTo(13,-2);ctx.stroke();
-  // torso
-  ctx.fillStyle=sk.col;ctx.beginPath();ctx.ellipse(0,4,12,8,0,0,7);ctx.fill();
-  // helmet + goggles
-  ctx.fillStyle='#f1f3f5';ctx.beginPath();ctx.arc(0,-5,7.5,0,7);ctx.fill();
-  ctx.fillStyle='#339af0';ctx.fillRect(-5.5,-12,11,3.5);
-  ctx.restore();
-}
-
+// ---------- Drawing ----------
 function draw(){
-  const now=performance.now(),cs=getComputedStyle(document.documentElement);
-  ctx.fillStyle=bg();ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='rgba(120,140,160,.35)';
-  for(const d of dots)ctx.fillRect(d.x*W,d.y*H,3,3);
-  for(const o of objs){
-    if(o.k==='ramp'){
-      ctx.fillStyle='#f59f00';ctx.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);
-      ctx.fillStyle='#d9480f';ctx.fillRect(o.x-o.w/2,o.y+o.h/2-9,o.w,9);
-    }else if(o.k==='rail'){
-      ctx.fillStyle='#6b7785';ctx.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);
-      ctx.fillStyle='#3d4650';
-      for(let i=0;i<4;i++)ctx.fillRect(o.x-9,o.y-o.h/2+i*55,18,5);
-    }else{
-      ctx.fillStyle='#2b8a3e';ctx.beginPath();ctx.arc(o.x,o.y,17,0,7);ctx.fill();
-      ctx.fillStyle='#37b24d';ctx.beginPath();ctx.arc(o.x,o.y,9,0,7);ctx.fill();
+  const F=W*0.9,HZ=H*0.4;
+  let camH=1.7+(st==='run'?Math.sin(z*1.6)*.025:0);
+  if(st==='air')camH+=hMax*Math.sin(Math.PI*Math.min(airT/airDur,1));
+  if(st==='grind')camH+=grindR.h;
+  if(st==='wipe')camH=.8;
+  const P=(x,y,zz)=>{const s=F/Math.max(zz-z,.25);return[W/2+x*s,HZ+(camH-y)*s]};
+  const poly=(pts,col,al)=>{ctx.globalAlpha=al==null?1:al;ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.globalAlpha=1};
+  const disc=(x,y,r,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,Math.max(r,.8),0,7);ctx.fill()};
+
+  ctx.save();
+  ctx.translate(W/2,H/2);ctx.rotate(roll);ctx.translate(-W/2,-H/2);
+  // sky
+  let g=ctx.createLinearGradient(0,0,0,HZ);g.addColorStop(0,'#8fc4ee');g.addColorStop(1,'#e6f3fc');
+  ctx.fillStyle=g;ctx.fillRect(-W,-H,3*W,HZ+H);
+  // distant tree line
+  ctx.fillStyle='#5f7f6c';ctx.beginPath();ctx.moveTo(-W,HZ);
+  ridge.forEach((h,i)=>{ctx.lineTo(i/59*W,HZ-h*H);ctx.lineTo((i+.5)/59*W,HZ-h*H*.4)});
+  ctx.lineTo(2*W,HZ);ctx.closePath();ctx.fill();
+  // white snow
+  g=ctx.createLinearGradient(0,HZ,0,H);g.addColorStop(0,'#f1f7fc');g.addColorStop(1,'#ffffff');
+  ctx.fillStyle=g;ctx.fillRect(-W,HZ,3*W,H);
+  // snow ripples for speed
+  ctx.strokeStyle='#c9d9e8';
+  for(let i=0;i<48;i++){
+    const zz=Math.floor(z/2)*2+i*2+2,zr=zz-z;if(zr<.6)continue;
+    const y=HZ+camH*F/zr;
+    ctx.globalAlpha=Math.max(0,1-zr/90)*.7;ctx.lineWidth=Math.max(.6,F/zr*.04);
+    const w=W*(.2+rnd(zz)*.5),x0=rnd(zz+5)*W*1.2-W*.1;
+    ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+w,y);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+
+  const items=[];
+  for(const t of trees){const zr=t.z-z;if(zr>1&&zr<170)items.push({zr,f:()=>tree(t)})}
+  for(const k of KICK){if(k[1]-z>.3&&k[0]-z<170)items.push({zr:k[1]-z,f:()=>kicker(k)})}
+  for(const r of RAILS){if(r.z1-z>.3&&r.z0-z<170)items.push({zr:r.z1-z,f:()=>rail(r)})}
+  items.sort((a,b)=>b.zr-a.zr);
+  for(const it of items)it.f();
+
+  function tree(t){
+    const zr=t.z-z,s=F/zr,[bx,by]=P(t.x,0,t.z),w=t.h*.3*s,h=t.h*s;
+    ctx.globalAlpha=Math.min(1,(170-zr)/50);
+    ctx.fillStyle='#4a3a2a';ctx.fillRect(bx-w*.1,by-h*.14,w*.2,h*.14);
+    poly([[bx-w,by-h*.12],[bx+w,by-h*.12],[bx,by-h]],'#2e6a40');
+    poly([[bx-w*.35,by-h*.68],[bx+w*.35,by-h*.68],[bx,by-h]],'#eef6fa');
+    ctx.globalAlpha=1;
+  }
+  function kicker(k){
+    const [z0,z1]=k,S=(u,v)=>P(-KX+2*KX*v,KH*u,z0+(z1-z0)*u),blue='#1769ff';
+    poly([P(-KX,0,z0),P(-KX,0,z1),P(-KX,KH,z1)],'#cfdce9');
+    poly([P(KX,0,z0),P(KX,0,z1),P(KX,KH,z1)],'#cfdce9');
+    poly([S(0,0),S(0,1),S(1,1),S(1,0)],'#fbfdff');
+    poly([S(.9,.02),S(.9,.98),S(1,.98),S(1,.02)],blue,.9);
+    for(let d=0;d<4;d++){const u=.08+d*.2;
+      poly([S(u,.47),S(u,.53),S(u+.11,.53),S(u+.11,.47)],blue,.8);
+      poly([S(u,.04),S(u,.07),S(u+.11,.07),S(u+.11,.04)],blue,.7);
+      poly([S(u,.93),S(u,.96),S(u+.11,.96),S(u+.11,.93)],blue,.7);
+    }
+    for(let i=0;i<18;i++){
+      const [x,y]=S(rnd(i*3+z0),rnd(i*7+z0+1)),zr=z0+(z1-z0)*rnd(i*3+z0)-z;if(zr<.3)continue;
+      ctx.globalAlpha=.45;disc(x,y,(.05+rnd(i+z0)*.12)*F/zr,blue);ctx.globalAlpha=1;
     }
   }
-  for(const q of parts){ctx.fillStyle='rgba(255,255,255,'+Math.max(0,q.l)*.9+')';ctx.fillRect(q.x,q.y,3,3)}
-  if(st==='air'){ctx.fillStyle='rgba(0,0,0,.15)';ctx.beginPath();ctx.ellipse(sk.x+14,sk.y+18,12,26,0,0,7);ctx.fill()}
-  drawSkier();
-  const fg=cs.getPropertyValue('--fg').trim()||'#111';
-  ctx.fillStyle=fg;ctx.textAlign='center';
-  ctx.font='700 20px -apple-system,system-ui,sans-serif';
-  ctx.fillText('Score '+Math.round(score),W/2,34);
-  ctx.font='16px -apple-system,system-ui,sans-serif';
-  ctx.fillText(msg,W/2,58);
-  if(st==='air'){ctx.font='700 40px -apple-system,system-ui,sans-serif';ctx.fillText(Math.round(Math.abs(spin))+'°',W/2,110)}
-  ctx.fillStyle=fg;ctx.font='12px -apple-system,system-ui,sans-serif';
-  ctx.fillText(fallback?'Sensors: none (touch mode)':'Sensors OK, tilt '+Math.round(tilt)+'°',W/2,H-62);
-  // pop meter
-  if(!fallback){
-    const bw=140,bx=W/2-bw/2,by=H-34;
-    ctx.fillStyle='rgba(120,140,160,.3)';ctx.fillRect(bx,by,bw,10);
-    ctx.fillStyle=now<flickUntil?'#2f9e44':'#1e6fff';ctx.fillRect(bx,by,bw*Math.min(1,popStr),10);
-    ctx.fillStyle=fg;ctx.font='12px -apple-system,system-ui,sans-serif';
-    ctx.fillText(now<flickUntil?'POP!':'pop meter (fill it to jump)',W/2,by-6);
+  function rail(r){
+    for(const f of [.03,.5,.97]){
+      const zz=r.z0+(r.z1-r.z0)*f,a=P(0,r.h,zz),b=P(0,0,zz);
+      ctx.strokeStyle='#58626d';ctx.lineWidth=Math.max(1.5,.12*F/Math.max(zz-z,.3));
+      ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    }
+    const segs=r.cannon?8:1,rad=u=>r.cannon?r.r*(1+.8*Math.pow(Math.abs(2*u-1),3)):r.r,top=r.h+r.r*.5;
+    for(let i=0;i<segs;i++){
+      const u0=i/segs,u1=(i+1)/segs,za=r.z0+(r.z1-r.z0)*u0,zb=r.z0+(r.z1-r.z0)*u1,ra=rad(u0),rb=rad(u1);
+      poly([P(-ra,top,za),P(ra,top,za),P(rb,top,zb),P(-rb,top,zb)],r.c);
+      poly([P(-ra*.35,top+.02,za),P(ra*.35,top+.02,za),P(rb*.35,top+.02,zb),P(-rb*.35,top+.02,zb)],r.hl,.8);
+    }
+    const zr0=r.z0-z;
+    if(zr0>.4){
+      const [x,y]=P(0,r.h,r.z0),rr=rad(0)*F/zr0;
+      disc(x,y,rr,r.c);
+      if(r.cannon){disc(x,y,rr*.7,'#10151c');disc(x,y,rr*.35,'#000')}
+      else if(r.r>.1)disc(x,y,rr*.55,'#aebac6');
+    }
+  }
+  ctx.restore();
+
+  // first-person skis, poles and gloves
+  ctx.save();ctx.translate(W/2,H+H*.02);ctx.rotate(disp*Math.PI/180);
+  for(const sx of [-1,1]){
+    const bx=sx*W*.12,w=W*.04,L=H*.2;
+    ctx.fillStyle='#14181d';ctx.beginPath();
+    ctx.moveTo(bx-w,0);ctx.lineTo(bx+w,0);ctx.lineTo(bx+w*.8,-L);ctx.quadraticCurveTo(bx+w*.6,-L*1.22,bx,-L*1.25);
+    ctx.quadraticCurveTo(bx-w*.6,-L*1.22,bx-w*.8,-L);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ff5a1f';ctx.beginPath();ctx.moveTo(bx-w*.8,-L);ctx.lineTo(bx+w*.8,-L);
+    ctx.quadraticCurveTo(bx+w*.6,-L*1.22,bx,-L*1.25);ctx.quadraticCurveTo(bx-w*.6,-L*1.22,bx-w*.8,-L);ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle='#8d97a2';ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(W*.04,H);ctx.lineTo(W*.2,H*.74);ctx.moveTo(W*.96,H);ctx.lineTo(W*.8,H*.74);ctx.stroke();
+  disc(W*.2,H*.74,W*.025,'#22272e');disc(W*.8,H*.74,W*.025,'#22272e');
+
+  // HUD
+  ctx.textAlign='center';ctx.fillStyle='#10151b';
+  ctx.font='700 20px -apple-system,system-ui,sans-serif';ctx.fillText('Score '+Math.round(score),W/2,32);
+  ctx.font='15px -apple-system,system-ui,sans-serif';ctx.fillText(msg,W/2,56);
+  const nx=RAILS.find(r=>r.z1>z);
+  ctx.font='13px -apple-system,system-ui,sans-serif';ctx.fillStyle='#3d4854';
+  ctx.fillText(Math.round(v*3.6)+' km/h'+(nx?'   Next: '+nx.n+' rail':''),W/2,76);
+  if(st==='air'){ctx.fillStyle='#10151b';ctx.font='700 42px -apple-system,system-ui,sans-serif';ctx.fillText(Math.round(Math.abs(spin))+'°',W/2,130)}
+  if(st==='done'){
+    ctx.fillStyle='rgba(16,21,27,.72)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#fff';ctx.font='700 30px -apple-system,system-ui,sans-serif';ctx.fillText('Run complete',W/2,H*.4);
+    ctx.font='700 46px -apple-system,system-ui,sans-serif';ctx.fillText(Math.round(score),W/2,H*.4+60);
+    if(doneT>1){ctx.font='17px -apple-system,system-ui,sans-serif';ctx.fillText('Tap to ride again',W/2,H*.4+105)}
   }
 }
 
@@ -229,20 +255,14 @@ function loop(t){
 }
 
 document.getElementById('go').addEventListener('click',async()=>{
-  const note=document.getElementById('note');
-  needFlick=document.getElementById('flick').checked;
-  axis=document.getElementById('axis').value;calibrate=true;
-  note.textContent='Checking motion sensors…';
+  document.getElementById('note').textContent='Checking motion sensors…';
   const ok=await enableMotion();
-  sk.x=W/2;sk.y=H*0.72;
-  running=true;last=performance.now();
+  reset();running=true;last=performance.now();
   document.getElementById('menu').style.display='none';
-  document.getElementById('cal').style.display='block';
-  document.getElementById('cal').onclick=()=>{calibrate=true};
   requestAnimationFrame(loop);
   setTimeout(()=>{
     if(!ok||!gotMotion){
-      fallback=true;targetX=sk.x;msg=ok?'No motion data. Touch mode on':'Motion blocked. Touch mode on';
+      fallback=true;msg='No motion data. Touch mode: tap to pop, buttons to spin';
       document.getElementById('sl').style.display='flex';
       document.getElementById('sr').style.display='flex';
     }
