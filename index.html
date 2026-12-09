@@ -32,6 +32,7 @@ button{font:inherit;font-weight:600;border:0;border-radius:12px;background:var(-
 <li><b>Twist</b> the phone like a steering wheel to spin in the air</li>
 <li>Land <b>sideways (90°)</b> on each rail: tube, skinny, cannon</li>
 </ul>
+<label style="display:block;font-size:14px;color:var(--muted);margin:0 0 12px"><input type="checkbox" id="assist" checked> Assist: the game helps with timing and spin</label>
 <button id="go">Start</button>
 <div id="note"></div>
 </div></div>
@@ -42,14 +43,14 @@ function resize(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||
 addEventListener('resize',resize);resize();
 
 // ---------- Input ----------
-let rate=0,pop=false,popLock=0,gotMotion=false,fallback=false,btn=0;
+let assist=true,rate=0,pop=false,popLock=0,gotMotion=false,fallback=false,btn=0;
 function onMotion(e){
   const rr=e.rotationRate||{},a=e.acceleration||{};
   if(rr.alpha!=null||a.x!=null)gotMotion=true;
   if(rr.alpha!=null)rate=rr.alpha;
   const s=Math.max(Math.abs(rr.beta||0)/130,Math.hypot(a.x||0,a.y||0,a.z||0)/3.5);
   const now=performance.now();
-  if(s>=1&&now>popLock){pop=true;popLock=now+400}
+  if(s>=(assist?.55:1)&&now>popLock){pop=true;popLock=now+400}
 }
 async function enableMotion(){
   try{
@@ -86,20 +87,22 @@ for(let zz=-10;zz<230;zz+=4.5){
 const ridge=[];for(let i=0;i<60;i++)ridge.push(rnd(i+9)*0.04+0.012);
 
 // ---------- State ----------
-let st='run',z=0,v=0,airT=0,airDur=1,hMax=1,spin=0,disp=0,target=0,grindR=null,wipeT=0,grace=0,score=0,msg='',roll=0,doneT=0,last=0,running=false;
-function reset(){z=0;v=0;st='run';airT=0;spin=0;disp=0;target=0;grindR=null;wipeT=0;grace=0;score=0;roll=0;doneT=0;pop=false;msg='Pop on the blue kicker!'}
+let st='run',z=0,v=0,airT=0,airDur=1,hMax=1,spin=0,disp=0,target=0,grindR=null,wipeT=0,grace=0,score=0,msg='',roll=0,doneT=0,last=0,running=false,queued=false,qZ=0,sTarget=0;
+function reset(){z=0;v=0;st='run';airT=0;spin=0;disp=0;target=0;grindR=null;wipeT=0;grace=0;score=0;roll=0;doneT=0;pop=false;queued=false;sTarget=0;msg='Pop on the blue kicker!'}
 reset();
 
 function wipe(t){st='wipe';wipeT=1.3;v=3;msg=t;if(navigator.vibrate)navigator.vibrate(250)}
 function norm(a,m){a%=m;if(a>m/2)a-=m;if(a<-m/2)a+=m;return a}
+function takeoff(big){queued=false;pop=false;st='air';airT=0;spin=0;sTarget=0;airDur=big?1.0:.6;hMax=big?1.6:.6;msg=big?'Spin it!':'Ollie'}
 function land(){
   const a=Math.abs(spin)%180,side=Math.abs(a-90),straight=Math.min(a,180-a);
-  const trick=Math.round(Math.abs(spin)/90)*90,r=RAILS.find(r=>z>=r.z0&&z<=r.z1);
+  const trick=Math.round(Math.abs(spin)/90)*90,A=assist?4:0,tol=assist?60:45,r=RAILS.find(r=>z>=r.z0-A&&z<=r.z1+A);
+  if(r){if(z<r.z0+.5)z=r.z0+.5;if(z>r.z1-3)z=r.z1-3}
   pop=false;
   if(r){
-    if(side<45){st='grind';grindR=r;disp=norm(Math.round(spin/90)*90,360);target=disp;score+=150+trick/2;msg=trick+'° onto the '+r.n+'!'}
+    if(side<tol){st='grind';grindR=r;disp=norm(Math.round(spin/90)*90,360);target=disp;score+=150+trick/2;msg=trick+'° onto the '+r.n+'!'}
     else wipe('Bad landing on the '+r.n);
-  }else if(straight<45){
+  }else if(straight<tol){
     st='run';grace=.25;disp=norm(spin,180);target=0;score+=40+trick/3;msg=trick?trick+'° landed':'Clean landing';
   }else wipe('Sketchy landing');
 }
@@ -109,7 +112,19 @@ function update(dt){
   z+=v*dt;grace-=dt;
   roll+=((st==='wipe'?0.4:0)-roll)*Math.min(1,6*dt);
   if(st==='air'){
-    pop=false;airT+=dt;spin+=(fallback?btn*500:rate*1.2)*dt;disp=spin;
+    pop=false;airT+=dt;
+    const tw=fallback?btn*500:rate*(assist?1.6:1.2);
+    spin+=tw*dt;
+    if(assist){
+      const lz=z+v*(airDur-airT),railBelow=RAILS.some(r=>lz>=r.z0-4&&lz<=r.z1+4);
+      if(Math.abs(tw)>40){sTarget=Math.round(spin/90)*90;if(!sTarget)sTarget=90*Math.sign(tw)}
+      else{
+        if(!sTarget&&railBelow&&airT>.3)sTarget=90;
+        if(sTarget)spin+=(sTarget-spin)*Math.min(1,4*dt);
+        else if(!railBelow&&airT>.5){const t0=Math.round(spin/180)*180;spin+=(t0-spin)*Math.min(1,5*dt)}
+      }
+    }
+    disp=spin;
     if(airT>=airDur)land();
   }else if(st==='grind'){
     if(z>=grindR.z1){st='run';grace=.3;target=0;msg='Off the '+grindR.n+'. Nice!'}
@@ -120,11 +135,15 @@ function update(dt){
       const r=RAILS.find(r=>z>r.z0-1&&z<r.z1);if(r)z=r.z1+1;
     }
   }else if(st==='run'){
+    const nk=KICK.find(k=>k[1]>z-1);
     if(pop&&grace<=0){
       pop=false;
       const onK=KICK.some(k=>z>=k[0]-1&&z<=k[1]+1);
-      st='air';airT=0;spin=0;airDur=onK?1.0:.6;hMax=onK?1.6:.6;msg=onK?'Spin it!':'Ollie';
-    }else if(grace<=0&&RAILS.some(r=>z>r.z0-.3&&z<r.z1))wipe('Hit the rail! Pop first');
+      if(onK||!assist||!nk||nk[0]-z>30)takeoff(onK);
+      else{queued=true;qZ=nk[1]-1;msg='Nice pop. Get ready...'}
+    }
+    if(queued&&z>=qZ)takeoff(true);
+    if(st==='run'&&grace<=0&&!queued&&RAILS.some(r=>z>r.z0-.3&&z<r.z1))wipe('Hit the rail! Pop first');
     if(z>=END){st='done';doneT=0;msg='Run complete'}
   }else if(st==='done'){v=Math.max(0,v-8*dt);doneT+=dt}
   if(st!=='air')disp+=(target-disp)*Math.min(1,8*dt);
@@ -135,9 +154,10 @@ function draw(){
   const F=W*0.9,HZ=H*0.4;
   let camH=1.7+(st==='run'?Math.sin(z*1.6)*.025:0);
   if(st==='air')camH+=hMax*Math.sin(Math.PI*Math.min(airT/airDur,1));
-  if(st==='grind')camH+=grindR.h;
+  if(st==='grind')camH+=grindR.h*.6+Math.sin(z*9)*.012;
   if(st==='wipe')camH=.8;
-  const P=(x,y,zz)=>{const s=F/Math.max(zz-z,.25);return[W/2+x*s,HZ+(camH-y)*s]};
+  const NEAR=st==='grind'?2.4:.25;
+  const P=(x,y,zz)=>{const s=F/Math.max(zz-z,NEAR);return[W/2+x*s,HZ+(camH-y)*s]};
   const poly=(pts,col,al)=>{ctx.globalAlpha=al==null?1:al;ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.globalAlpha=1};
   const disc=(x,y,r,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,Math.max(r,.8),0,7);ctx.fill()};
 
@@ -218,7 +238,8 @@ function draw(){
   ctx.restore();
 
   // first-person skis, poles and gloves
-  ctx.save();ctx.translate(W/2,H+H*.02);ctx.rotate(disp*Math.PI/180);
+  const gr=st==='grind'||(st==='air'&&Math.abs(disp)>30);
+  ctx.save();ctx.translate(W/2,H*(gr?.97:1.02));ctx.scale(gr?.8:1,gr?.8:1);ctx.rotate(disp*Math.PI/180);
   for(const sx of [-1,1]){
     const bx=sx*W*.12,w=W*.04,L=H*.2;
     ctx.fillStyle='#14181d';ctx.beginPath();
@@ -228,6 +249,7 @@ function draw(){
     ctx.quadraticCurveTo(bx+w*.6,-L*1.22,bx,-L*1.25);ctx.quadraticCurveTo(bx-w*.6,-L*1.22,bx-w*.8,-L);ctx.fill();
   }
   ctx.restore();
+  if(st==='grind'){for(let i=0;i<10;i++){ctx.fillStyle=i%2?'#ffd166':'#fff';ctx.fillRect(W/2+(Math.random()-.5)*W*.35,H*.9-Math.random()*H*.07,2+Math.random()*2,2+Math.random()*2)}}
   ctx.strokeStyle='#8d97a2';ctx.lineWidth=3;ctx.beginPath();
   ctx.moveTo(W*.04,H);ctx.lineTo(W*.2,H*.74);ctx.moveTo(W*.96,H);ctx.lineTo(W*.8,H*.74);ctx.stroke();
   disc(W*.2,H*.74,W*.025,'#22272e');disc(W*.8,H*.74,W*.025,'#22272e');
@@ -240,6 +262,10 @@ function draw(){
   ctx.font='13px -apple-system,system-ui,sans-serif';ctx.fillStyle='#3d4854';
   ctx.fillText(Math.round(v*3.6)+' km/h'+(nx?'   Next: '+nx.n+' rail':''),W/2,76);
   if(st==='air'){ctx.fillStyle='#10151b';ctx.font='700 42px -apple-system,system-ui,sans-serif';ctx.fillText(Math.round(Math.abs(spin))+'°',W/2,130)}
+  const nk2=KICK.find(k=>k[1]>z);
+  ctx.fillStyle='#1769ff';ctx.font='800 46px -apple-system,system-ui,sans-serif';
+  if(st==='run'&&nk2&&nk2[1]-z<v*1.6)ctx.fillText('POP!',W/2,H*.3);
+  if(st==='air'&&airT<.8&&hMax>1)ctx.fillText('TWIST!',W/2,H*.3);
   if(st==='done'){
     ctx.fillStyle='rgba(16,21,27,.72)';ctx.fillRect(0,0,W,H);
     ctx.fillStyle='#fff';ctx.font='700 30px -apple-system,system-ui,sans-serif';ctx.fillText('Run complete',W/2,H*.4);
@@ -256,6 +282,7 @@ function loop(t){
 
 document.getElementById('go').addEventListener('click',async()=>{
   document.getElementById('note').textContent='Checking motion sensors…';
+  assist=document.getElementById('assist').checked;
   const ok=await enableMotion();
   reset();running=true;last=performance.now();
   document.getElementById('menu').style.display='none';
