@@ -400,6 +400,9 @@ let mode='play',view=0,lastF=0;
 const rnd90=a=>Math.round(a/90)*90,devOf=a=>Math.abs(a-rnd90(a));
 
 function startRun(){
+  // Automatically zero the ski heading at the beginning of every run.
+  // Reset the sensor baseline too, so the first reading establishes a fresh reference.
+  S.ang=0;S.rate=0;S.la=null;S.lt=0;
   Object.assign(G,{state:'approach',z:26,y:0,v:SPEED,tt:0,t:0,tilt:0,frames:[],swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,res:null,msg:'',burst:false});
   mode='play';view=0;setLook('play');$('menu').classList.add('hide');$('end').classList.add('hide');$('rbar').classList.add('hide');
   $('hud').classList.remove('hide');$('ha').classList.remove('hide');cam.position.set(0,3,31);lastView=-1;sfx.ui();
