@@ -44,6 +44,13 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 .tb{position:fixed;bottom:calc(130px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;background:rgba(30,123,255,.85);display:flex;align-items:center;justify-content:center;font-size:38px}
 #tl{left:16px}#tr{right:16px}
 #tlab{position:fixed;left:0;right:0;bottom:calc(224px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12px;font-weight:800;color:#ffd166;text-shadow:0 1px 3px #000}
+#home{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(180deg,rgba(7,17,30,.22),rgba(7,17,30,.82));}
+.home-card{width:min(440px,100%);padding:30px 22px;border:1px solid rgba(255,255,255,.18);border-radius:24px;background:rgba(10,17,26,.82);box-shadow:0 22px 70px rgba(0,0,0,.3);backdrop-filter:blur(12px);text-align:center}
+.home-kicker{font-size:11px;letter-spacing:5px;font-weight:900;color:#ff9b52}.home-card h1{font-size:clamp(44px,12vw,66px);font-weight:1000;letter-spacing:-3px;margin:4px 0;text-shadow:0 4px 22px rgba(30,123,255,.45)}
+.home-card p{margin:0 0 22px;color:#c6d4e2;font-size:15px}.home-card button{padding:16px;margin:7px 0;letter-spacing:1px}.home-foot{font-size:10px;letter-spacing:1.5px;color:#9fb0c1;margin-top:15px}
+#slvshinfo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:5;padding:9px 16px;border-radius:14px;background:rgba(10,17,26,.88);text-align:center;min-width:210px;pointer-events:none;text-shadow:none}
+#slvshinfo strong{display:block;font-size:13px;letter-spacing:1px}#slvshinfo span{font-size:12px;color:#c5d2df}
+#end #slvshnext{background:#ff6a1a}
 </style>
 </head>
 <body>
@@ -51,10 +58,19 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <div id="vig"></div><div id="grain"></div><div id="bars"></div>
 <div id="hud" class="hide"><div id="hs">0</div><div id="ht"></div><div id="hv"></div><span id="hst">APPROACH</span></div>
 <div id="ha" class="hide"></div>
+<div id="slvshinfo" class="hide"><strong id="slvshturn">PLAYER 1</strong><span id="slvshdetail">CALL A TRICK</span></div>
 <div id="tlab" class="hide">TEST MODE · not motion control</div>
 <div class="tb hide" id="tl">↺</div><div class="tb hide" id="tr">↻</div>
 
-<div id="menu"><div class="card">
+<div id="home"><div class="home-card">
+  <div class="home-kicker">PARK SESSION</div>
+  <h1>RAIL RAT</h1>
+  <p>Ride. Call it. Land it.</p>
+  <button id="singleMode">SINGLE PLAYER</button>
+  <button id="slvshMode" class="g">LOCAL SLVSH · 2 PLAYERS</button>
+  <div class="home-foot">ONE DEVICE · TAKE TURNS · FIRST TO SLVSH LOSES</div>
+</div></div>
+<div id="menu" class="hide"><div class="card">
 <h1>Rail Rat ⛷️</h1>
 <p class="s">Your phone is your skis. Lay it flat on a table, or hold it flat in your hand like a fidget spinner, and spin it clockwise or counterclockwise. The skis spin exactly with it.</p>
 <button id="enable">1. Enable motion and sound</button>
@@ -233,6 +249,16 @@ for(let i=0;i<90;i++){
   const cp=new THREE.Mesh(new THREE.ConeGeometry(h*.16,h*.34,8),capM);cp.position.y=h*.9;
   g.add(tr,lf,cp);g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(g);
 }
+// extra park dressing: sculpted side features and distant lift infrastructure
+const featureSnow=new THREE.MeshStandardMaterial({color:0xeaf4fc,roughness:.9});
+const featureEdge=new THREE.MeshStandardMaterial({color:0x8ea4b8,roughness:.65});
+for(const side of [-1,1]){
+  const knuckle=new THREE.Mesh(new THREE.BoxGeometry(2.8,.38,5.5),featureSnow);knuckle.position.set(side*6,.18,-13);knuckle.rotation.x=-.08;knuckle.castShadow=true;knuckle.receiveShadow=true;scene.add(knuckle);
+  const lip=new THREE.Mesh(new THREE.BoxGeometry(3,.12,.22),featureEdge);lip.position.set(side*6,.42,-15.65);scene.add(lip);
+}
+const liftM=new THREE.MeshStandardMaterial({color:0x596775,metalness:.55,roughness:.4});
+for(const z of [-48,-76,-104]){const tower=new THREE.Group();const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.14,10,8),liftM);post.position.y=5;tower.add(post);const arm=new THREE.Mesh(new THREE.BoxGeometry(5,.12,.14),liftM);arm.position.y=9.4;tower.add(arm);tower.position.set(34,0,z);tower.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(tower)}
+
 // park dressing: orange fence on the left, sponsor board, approach ramp, rail
 const fenceM=new THREE.MeshStandardMaterial({color:0xff6a1a,roughness:.7,side:THREE.DoubleSide,transparent:true,opacity:.85});
 for(let z=30;z>-30;z-=6){const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.1,6),new THREE.MeshStandardMaterial({color:0x444c55}));p.position.set(-10,.55,z);p.castShadow=true;scene.add(p);
@@ -397,6 +423,11 @@ function placeCam(view,z,y,dt,t,s){
 // ===================== GAME =====================
 const G={state:'menu',z:8,y:0,v:0,tt:0,t:0,tilt:0,frames:[],Ron:0,ref:0,refL:0,swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,pa:0,airT:0,res:null,msg:'',wasContact:false,burst:false};
 let mode='play',view=0,lastF=0;
+const MP={enabled:false,stage:'call',caller:0,active:0,letters:[0,0],called:'',lastResult:'',players:['PLAYER 1','PLAYER 2']};
+const LETTERS='SLVSH';
+function mpStatus(){const active=MP.active;const l=LETTERS.slice(0,MP.letters[active]);$('slvshturn').textContent=MP.players[active]+' · '+l.split('').join(' ');$('slvshdetail').textContent=MP.stage==='call'?'CALLER: LAND A TRICK':MP.players[active]+' · MATCH: '+MP.called;$('slvshinfo').classList.toggle('hide',!MP.enabled)}
+function awardLetter(player,why){MP.letters[player]=Math.min(5,MP.letters[player]+1);MP.lastResult=MP.players[player]+' gets '+LETTERS[MP.letters[player]-1]+'. '+why;}
+function mpAfterRun(r){if(!MP.enabled)return;const player=MP.active;const landed=r&&r.score>0; if(MP.stage==='call'){if(landed){MP.called=r.name;MP.caller=player;MP.active=1-player;MP.stage='match';MP.lastResult=MP.players[player]+' called '+r.name+'. '+MP.players[MP.active]+' must match it.';}else{awardLetter(player,'Failed to land the called trick.');MP.active=1-player;MP.stage='call';}}else{if(landed&&r.name===MP.called){MP.lastResult=MP.players[player]+' matched '+MP.called+'!';MP.active=player;MP.caller=player;MP.stage='call';MP.called='';}else{awardLetter(player,landed?'Landed '+r.name+' instead of '+MP.called+'.':'Failed to land '+MP.called+'.');MP.active=MP.caller;MP.stage='call';MP.called='';}}if(MP.letters[player]>=5){MP.lastResult=MP.players[player]+' spelled SLVSH. '+MP.players[1-player]+' wins!';MP.enabled=false;$('slvshinfo').classList.add('hide');}else mpStatus();$('el').textContent+ (MP.lastResult?' · '+MP.lastResult:'');$('slvshnext').classList.toggle('hide',!MP.enabled);}
 const rnd90=a=>Math.round(a/90)*90,devOf=a=>Math.abs(a-rnd90(a));
 
 function startRun(){
@@ -405,7 +436,7 @@ function startRun(){
   S.ang=0;S.rate=0;S.la=null;S.lt=0;
   Object.assign(G,{state:'approach',z:26,y:0,v:SPEED,tt:0,t:0,tilt:0,frames:[],swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,res:null,msg:'',burst:false});
   mode='play';view=0;setLook('play');$('menu').classList.add('hide');$('end').classList.add('hide');$('rbar').classList.add('hide');
-  $('hud').classList.remove('hide');$('ha').classList.remove('hide');cam.position.set(0,3,31);lastView=-1;sfx.ui();
+  $('hud').classList.remove('hide');$('ha').classList.remove('hide');mpStatus();cam.position.set(0,3,31);lastView=-1;sfx.ui();
 }
 function mount(){
   const a=S.ang;
@@ -449,6 +480,7 @@ function finish(){
   try{best=+localStorage.getItem('rr_best')||0;if(r.score>best){localStorage.setItem('rr_best',r.score);best=r.score;r.pb=true}}catch(e){}
   $('en').textContent=r.name;$('es').textContent=r.score+(r.pb?'  ★ best':'');
   $('el').textContent=r.lines.join(' · ')+(best?'  ·  Best: '+best:'');
+  mpAfterRun(r);
   $('end').classList.remove('hide');$('rbar').classList.add('hide');
 }
 function gameStep(dt){
@@ -526,6 +558,9 @@ function frame(t){
   if(!$('menu').classList.contains('hide'))$('live').textContent=Math.round(S.ang)+'°'+(S.got||S.test?'':'  (no motion yet)')+(S.bad?'  keep it flat':'');
   R.render(scene,cam);requestAnimationFrame(frame);
 }
+$('singleMode').onclick=()=>{MP.enabled=false;$('home').classList.add('hide');$('menu').classList.remove('hide');$('slvshinfo').classList.add('hide');$('slvshnext').classList.add('hide')};
+$('slvshMode').onclick=()=>{MP.enabled=true;MP.stage='call';MP.caller=0;MP.active=0;MP.letters=[0,0];MP.called='';$('home').classList.add('hide');$('menu').classList.remove('hide');mpStatus();status('Local SLVSH: Player 1 starts by calling a trick.')};
+$('slvshnext').onclick=()=>{if(!MP.enabled)return;initAudio();startRun()};
 $('enable').onclick=enableSensors;
 $('cal').onclick=()=>{S.ang=0;initAudio();sfx.ui();status('Calibrated. This direction is now 0° (skis straight).')};
 $('sens').oninput=e=>{S.sens=+e.target.value;$('sensv').textContent=S.sens.toFixed(2)};
@@ -537,7 +572,7 @@ for(const [id,d] of[['tl',-1],['tr',1]]){const el=$(id);
   for(const ev of['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>S.td=0)}
 $('start').onclick=()=>{initAudio();startRun()};
 $('retry').onclick=startRun;
-$('tomenu').onclick=()=>{G.state='menu';G.z=8;G.y=0;G.tilt=0;mode='play';setLook('play');setGrind(false);setSnow(false);$('menu').classList.remove('hide');$('end').classList.add('hide');$('hud').classList.add('hide');$('ha').classList.add('hide')};
+$('tomenu').onclick=()=>{G.state='menu';G.z=8;G.y=0;G.tilt=0;mode='play';setLook('play');setGrind(false);setSnow(false);$('menu').classList.add('hide');$('home').classList.remove('hide');$('end').classList.add('hide');$('hud').classList.add('hide');$('ha').classList.add('hide');$('slvshinfo').classList.add('hide')};
 $('rep').onclick=()=>{sfx.ui();startReplay()};
 $('rplay').onclick=()=>{if(!RP.play&&RP.t>=G.frames[G.frames.length-1].t){RP.t=0;RP.i=0}RP.play=!RP.play;$('rplay').textContent=RP.play?'⏸':'▶'};
 $('rrest').onclick=()=>{RP.t=0;RP.i=0;RP.play=true;$('rplay').textContent='⏸'};
