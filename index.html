@@ -93,6 +93,7 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <div id="en" style="font-size:20px;font-weight:800"></div>
 <div id="es" style="font-size:32px;font-weight:800"></div>
 <div id="el" style="font-size:13px;color:var(--mut);margin:4px 0 8px;line-height:1.4"></div>
+<button id="slvshnext" class="hide">NEXT SLVSH TURN</button>
 <div class="row"><button id="rep">▶ Replay</button><button id="retry" class="g">Retry</button></div>
 <button id="tomenu" class="g">Settings</button>
 </div>
@@ -122,7 +123,7 @@ function onOrient(e){
 }
 function status(t){$('status').textContent=t}
 async function enableSensors(){
-  initAudio();
+  try{initAudio()}catch(e){status('Sound could not start, but motion can still work. Check that Safari is not muted.')}
   try{
     if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
       if(await DeviceOrientationEvent.requestPermission()!=='granted'){status('Motion was blocked. Use Test mode, or clear this site data in Safari and try again.');return}
@@ -560,9 +561,9 @@ function frame(t){
 }
 $('singleMode').onclick=()=>{MP.enabled=false;$('home').classList.add('hide');$('menu').classList.remove('hide');$('slvshinfo').classList.add('hide');$('slvshnext').classList.add('hide')};
 $('slvshMode').onclick=()=>{MP.enabled=true;MP.stage='call';MP.caller=0;MP.active=0;MP.letters=[0,0];MP.called='';$('home').classList.add('hide');$('menu').classList.remove('hide');mpStatus();status('Local SLVSH: Player 1 starts by calling a trick.')};
-$('slvshnext').onclick=()=>{if(!MP.enabled)return;initAudio();startRun()};
+$('slvshnext').onclick=()=>{if(!MP.enabled)return;try{initAudio()}catch(e){}startRun()};
 $('enable').onclick=enableSensors;
-$('cal').onclick=()=>{S.ang=0;initAudio();sfx.ui();status('Calibrated. This direction is now 0° (skis straight).')};
+$('cal').onclick=()=>{S.ang=0;try{initAudio()}catch(e){}sfx.ui();status('Calibrated. This direction is now 0° (skis straight).')};
 $('sens').oninput=e=>{S.sens=+e.target.value;$('sensv').textContent=S.sens.toFixed(2)};
 $('flip').onchange=e=>S.flip=e.target.checked;
 $('vr').oninput=e=>{V.rail=+e.target.value;setVol()};$('vs').oninput=e=>{V.snow=+e.target.value;setVol()};$('vu').oninput=e=>{V.ui=+e.target.value;setVol()};
@@ -570,7 +571,7 @@ $('test').onchange=e=>{S.test=e.target.checked;S.ang=0;$('tl').classList.toggle(
 for(const [id,d] of[['tl',-1],['tr',1]]){const el=$(id);
   el.addEventListener('pointerdown',e=>{e.preventDefault();S.td=d});
   for(const ev of['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>S.td=0)}
-$('start').onclick=()=>{initAudio();startRun()};
+$('start').onclick=()=>{try{initAudio()}catch(e){}startRun()};
 $('retry').onclick=startRun;
 $('tomenu').onclick=()=>{G.state='menu';G.z=8;G.y=0;G.tilt=0;mode='play';setLook('play');setGrind(false);setSnow(false);$('menu').classList.add('hide');$('home').classList.remove('hide');$('end').classList.add('hide');$('hud').classList.add('hide');$('ha').classList.add('hide');$('slvshinfo').classList.add('hide')};
 $('rep').onclick=()=>{sfx.ui();startReplay()};
