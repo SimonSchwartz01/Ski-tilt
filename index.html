@@ -13,8 +13,9 @@ html,body{margin:0;height:100%;background:#bcd9f2;overflow:hidden;touch-action:n
 .hide{display:none!important}
 #hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 #hs{font-size:22px;font-weight:800}
+#ht{font-weight:700}
 #ht{font-size:15px;min-height:20px;margin-top:2px}
-#ha{position:fixed;left:0;right:0;top:34%;text-align:center;font-size:64px;font-weight:800;opacity:.9;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.55)}
+#ha{position:fixed;right:14px;top:calc(12px + env(safe-area-inset-top,0px));text-align:right;font-size:15px;font-weight:700;opacity:.92;pointer-events:none;color:#e8f0f7;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 #hv{font-size:13px;color:#e8f0f7;margin-top:2px}
 #hst{display:inline-block;margin-top:6px;padding:5px 12px;border-radius:99px;font-weight:700;font-size:14px;background:#5b6672}
 #hst.on{background:var(--ok)}#hst.bad{background:var(--bad)}
@@ -51,6 +52,17 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 #slvshinfo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:5;padding:9px 16px;border-radius:14px;background:rgba(10,17,26,.88);text-align:center;min-width:210px;pointer-events:none;text-shadow:none}
 #slvshinfo strong{display:block;font-size:13px;letter-spacing:1px}#slvshinfo span{font-size:12px;color:#c5d2df}
 #end #slvshnext{background:#ff6a1a}
+#slvshinfo em{display:block;font-size:11px;font-style:normal;color:#9fb0c1;margin-top:2px}
+#mpres{font-size:15px;font-weight:800;margin:0 0 8px;padding:9px 12px;border-radius:12px;background:#2a3644}
+#mpres.ok{background:#1f6b45}#mpres.no{background:#7a2530}
+#tm{position:fixed;inset:0;z-index:20;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 12px 28px;background:linear-gradient(rgba(7,17,30,.55),rgba(7,17,30,.9))}
+#tm h1{font-size:24px;letter-spacing:0}
+.tg{font-size:11px;letter-spacing:2px;font-weight:900;color:#ff9b52;margin:14px 0 4px}
+#tm .tk{display:inline-block;width:auto;margin:3px 4px 3px 0;padding:10px 13px;font-size:14px;background:#2a3644;letter-spacing:0}
+#tm .tk.sel{background:var(--acc)}
+#tm input[type=text]{width:100%;padding:12px;border:0;border-radius:12px;background:#2a3644;color:#fff;font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}
+#tmSel{font-size:18px;font-weight:800;margin:12px 0 2px;color:#ffd166;min-height:24px}
+#tmGo:disabled{opacity:.4}
 </style>
 </head>
 <body>
@@ -58,7 +70,7 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <div id="vig"></div><div id="grain"></div><div id="bars"></div>
 <div id="hud" class="hide"><div id="hs">0</div><div id="ht"></div><div id="hv"></div><span id="hst">APPROACH</span></div>
 <div id="ha" class="hide"></div>
-<div id="slvshinfo" class="hide"><strong id="slvshturn">PLAYER 1</strong><span id="slvshdetail">CALL A TRICK</span></div>
+<div id="slvshinfo" class="hide"><strong id="slvshturn">PLAYER 1</strong><span id="slvshdetail">CALL A TRICK</span><em id="slvshl"></em></div>
 <div id="tlab" class="hide">TEST MODE · not motion control</div>
 <div class="tb hide" id="tl">↺</div><div class="tb hide" id="tr">↻</div>
 
@@ -85,14 +97,28 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <label>Interface sound</label><input type="range" id="vu" min="0" max="1" step="0.05" value="0.5">
 <label><input type="checkbox" id="cinegfx" checked> Cinematic graphics in the Cinematic replay (turn off if it lags)</label>
 <label><input type="checkbox" id="test"> Test mode (on-screen buttons instead of motion)</label>
-<p class="s"><b>Computer controls:</b> A/D = spin left/right. W/S = snap 90° left/right. SPACE = jump. Hold A or D to keep rotating.</p><p class="s"><b>Phone controls:</b> rotate to spin, then make a quick upward wrist pop to jump. Keep a secure grip and use a small motion.</p>\n<button id="start">3. Start run</button>
+<p class="s"><b>Computer controls:</b> A/D = spin left/right. W/S = snap 90° left/right. SPACE = jump. Hold A or D to keep rotating.</p><p class="s"><b>Phone controls:</b> rotate to spin, then make a quick upward wrist pop to jump. Keep a secure grip and use a small motion.</p>
+<button id="start">3. Start run</button>
 <p class="s" style="margin-top:10px">How to ride: keep the phone flat and spin it to <b>0°, 90°, 180° or 270°</b> before the rail starts to mount it. On the rail, keep rotating to swap or turn. At the end, keep spinning and land <b>forward or switch</b>. Turn silent mode off to hear the grind.</p>
+</div></div>
+
+<div id="tm" class="hide"><div class="home-card" style="text-align:left;width:min(480px,100%);margin:0 auto">
+<div class="home-kicker">LOCAL SLVSH</div>
+<h1 id="tmTitle">PLAYER 1 · CALL A TRICK</h1>
+<p style="margin:0 0 6px;font-size:14px" id="tmSub">Pick the trick you will land. The other player then has to match that exact trick.</p>
+<div id="tmList"></div>
+<div class="tg">OR TYPE A TRICK</div>
+<input type="text" id="tmCustom" placeholder="e.g. k-fed, britney, front swap, back 2" autocomplete="off" autocapitalize="off">
+<div id="tmSel">Pick a trick</div>
+<button id="tmGo" disabled>CALL IT AND RIDE</button>
+<button id="tmBack" class="g">Back</button>
 </div></div>
 
 <div class="panel hide" id="end">
 <div id="en" style="font-size:20px;font-weight:800"></div>
 <div id="es" style="font-size:32px;font-weight:800"></div>
 <div id="el" style="font-size:13px;color:var(--mut);margin:4px 0 8px;line-height:1.4"></div>
+<div id="mpres" class="hide"></div>
 <button id="slvshnext" class="hide">NEXT SLVSH TURN</button>
 <div class="row"><button id="rep">▶ Replay</button><button id="retry" class="g">Retry</button></div>
 <button id="tomenu" class="g">Settings</button>
@@ -108,6 +134,9 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 const $=id=>document.getElementById(id);
 const S={ang:0,rate:0,got:false,test:false,td:0,kb:0,flip:false,sens:1,on:false,motionOn:false,motionBaseY:null,la:null,lt:0,bad:false,lastJump:0};
 const V={rail:.6,snow:.5,ui:.5};
+// Easy-to-edit tuning. testMult only applies while Test mode is ticked and affects
+// the on-screen buttons, WASD and phone rotation, so normal play is unchanged.
+const CFG={btnSpin:180,kbSpin:240,testMult:2.2,maxSpin:900};
 const RH=.55,RL=14,RAMP=3,SPEED=8,RSPEED=6.5,AIRT=.6;
 
 // ===================== SENSORS: flat spin = heading change =====================
@@ -151,7 +180,7 @@ function onOrient(e){
   const dt=Math.max(.001,Math.min((now-S.lt)/1000,.1));
   S.la=heading;S.lt=now;S.got=true;
   S.rate=Math.abs(d/dt)<2?0:d/dt;
-  if(S.rate)S.ang+=(S.flip?1:-1)*d*S.sens;
+  if(S.rate){const m=S.test?CFG.testMult:1,cap=CFG.maxSpin*dt;S.ang+=(S.flip?1:-1)*Math.max(-cap,Math.min(cap,d*S.sens*m))}
 }
 function status(t){$('status').textContent=t}
 async function enableSensors(){
@@ -319,31 +348,28 @@ for(let z=30;z>-30;z-=6){const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.
   b.position.set(-7.5,2,-7);b.castShadow=true;scene.add(b);
   for(const dz of[-1.8,1.8]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2,6),new THREE.MeshStandardMaterial({color:0x444c55}));p.position.set(-7.5,1,-7+dz);scene.add(p)}
 })();
-const RH2=RH+.05,alpha=Math.atan(RH2/RAMP);
+const TR=.14,RH2=RH+TR,alpha=Math.atan(RH2/RAMP);
 const ramp=new THREE.Mesh(new THREE.BoxGeometry(2.6,.3,Math.hypot(RAMP,RH2)),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95}));
 ramp.rotation.x=alpha;ramp.position.set(0,RH2/2-Math.cos(alpha)*.15,RAMP/2-Math.sin(alpha)*.15);ramp.castShadow=ramp.receiveShadow=true;scene.add(ramp);
-const metal=new THREE.MeshStandardMaterial({color:0x89949e,metalness:.88,roughness:.28});
-const railTop=new THREE.MeshStandardMaterial({color:0xc5d0d8,metalness:.92,roughness:.2});
-const darkM=new THREE.MeshStandardMaterial({color:0x303943,metalness:.72,roughness:.38});
+const steel=new THREE.MeshStandardMaterial({color:0xe3e9ef,metalness:1,roughness:.17});
+const weld=new THREE.MeshStandardMaterial({color:0x5b6672,metalness:.9,roughness:.3});
+const darkM=new THREE.MeshStandardMaterial({color:0x2d353e,metalness:.7,roughness:.45});
+const stripeM=new THREE.MeshStandardMaterial({color:0x1e7bff,metalness:.2,roughness:.35});
 const rail=new THREE.Group();
-// A proper park rail: heavy round steel tube, collars, welded feet and broad base plates.
-const tube=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,RL,16),railTop);tube.rotation.x=Math.PI/2;tube.position.set(0,RH,-RL/2);rail.add(tube);
-const under=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,RL-.18,12),darkM);under.rotation.x=Math.PI/2;under.position.set(0,RH-.025,-RL/2);rail.add(under);
-for(const f of[.035,.18,.36,.54,.72,.9,.965]){
-  const z=-RL*f;
-  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.083,.083,.09,12),darkM);collar.rotation.x=Math.PI/2;collar.position.set(0,RH,z);rail.add(collar);
+// A big round steel tube: smooth body, welded seam rings, painted ends, rounded caps.
+const tube=new THREE.Mesh(new THREE.CylinderGeometry(TR,TR,RL,48),steel);tube.rotation.x=Math.PI/2;tube.position.set(0,RH,-RL/2);rail.add(tube);
+for(const f of[.18,.36,.54,.72,.9]){const b=new THREE.Mesh(new THREE.CylinderGeometry(TR+.008,TR+.008,.05,48),weld);b.rotation.x=Math.PI/2;b.position.set(0,RH,-RL*f);rail.add(b)}
+for(const f of[.03,.97]){const p=new THREE.Mesh(new THREE.CylinderGeometry(TR+.004,TR+.004,.3,48),stripeM);p.rotation.x=Math.PI/2;p.position.set(0,RH,-RL*f);rail.add(p)}
+for(const e of[0,-RL]){const cap=new THREE.Mesh(new THREE.SphereGeometry(TR,32,16),steel);cap.scale.set(1,1,.5);cap.position.set(0,RH,e);rail.add(cap)}
+// four chunky supports: a straight post, a saddle under the tube and a flat base plate. Nothing angled or spiky.
+for(const z of[-.9,-4.9,-9.1,-13.1]){
+  const h=RH-TR-.03;
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.2,h,.2),darkM);post.position.set(0,.05+h/2,z);rail.add(post);
+  const saddle=new THREE.Mesh(new THREE.BoxGeometry(.3,.045,.3),weld);saddle.position.set(0,RH-TR-.012,z);rail.add(saddle);
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.62,.05,.5),darkM);plate.position.set(0,.025,z);rail.add(plate);
+  for(const sx of[-1,1])for(const sz of[-1,1]){const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.03,8),steel);bolt.position.set(sx*.25,.065,z+sz*.19);rail.add(bolt)}
+  const mound=new THREE.Mesh(new THREE.SphereGeometry(.55,14,8),bermM);mound.scale.set(1,.2,.9);mound.position.set(0,.01,z);rail.add(mound);
 }
-for(const z of[-.45,-3.1,-5.8,-8.5,-11.2,-13.55]){
-  const foot=new THREE.Group();
-  const post=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,RH-.08,10),darkM);post.position.y=(RH-.08)/2;foot.add(post);
-  for(const sx of[-1,1]){
-    const brace=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.42,8),metal);brace.position.set(sx*.16,.19,0);brace.rotation.z=-sx*.72;foot.add(brace);
-    const plate=new THREE.Mesh(new THREE.BoxGeometry(.38,.055,.46),darkM);plate.position.set(sx*.16,.035,0);foot.add(plate);
-    for(const bx of[-.11,.11]){const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.018,8),railTop);bolt.position.set(sx*.16+bx,.067,.13);foot.add(bolt)}
-  }
-  foot.position.set(0,0,z);rail.add(foot);
-}
-for(const e of[0,-RL]){const cap=new THREE.Mesh(new THREE.SphereGeometry(.078,12,10),railTop);cap.position.set(0,RH,e);rail.add(cap)}
 rail.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(rail);
 
 // ---------- skier with a real leg/arm rig ----------
@@ -452,7 +478,7 @@ const r=(a)=>(Math.random()-.5)*a;
 function emitFx(z,y,s,c,bst){
   const hi=look==='cine';
   if((s==='approach'&&z>RAMP)||s==='slide')for(let i=0;i<(hi?5:2);i++)emit(spray,r(.5),.08,z+.8,r(1.6),.8+Math.random()*1.5,1.5+Math.random()*2.5,.8);
-  if(s==='grind'&&c===1)for(let i=0;i<(hi?9:4);i++)emit(sparks,r(.3),RH+.08,z+r(.5),r(2.2),.8+Math.random()*2,1+Math.random()*3,.5);
+  if(s==='grind'&&c===1)for(let i=0;i<(hi?9:4);i++)emit(sparks,r(.3),RH2,z+r(.5),r(2.2),.8+Math.random()*2,1+Math.random()*3,.5);
   if(bst)for(let i=0;i<(hi?70:25);i++)emit(spray,r(.8),.1,z+r(.8),r(4),1+Math.random()*3,r(4)+1,1.1);
 }
 // snowfall for the cinematic look
@@ -499,11 +525,35 @@ function placeCam(view,z,y,dt,t,s){
 // ===================== GAME =====================
 const G={state:'menu',z:8,y:0,v:0,tt:0,t:0,tilt:0,frames:[],Ron:0,ref:0,refL:0,swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,pa:0,airT:0,jumpT:-1,jumpSource:'',res:null,msg:'',wasContact:false,burst:false};
 let mode='play',view=0,lastF=0;
-const MP={enabled:false,stage:'call',caller:0,active:0,letters:[0,0],called:'',lastResult:'',players:['PLAYER 1','PLAYER 2']};
+const MP={enabled:false,stage:'call',caller:0,active:0,letters:[0,0],called:'',calledSig:'',calledName:'',lastResult:'',players:['PLAYER 1','PLAYER 2']};
 const LETTERS='SLVSH';
-function mpStatus(){const active=MP.active;const l=LETTERS.slice(0,MP.letters[active]);$('slvshturn').textContent=MP.players[active]+' · '+l.split('').join(' ');$('slvshdetail').textContent=MP.stage==='call'?'CALLER: LAND A TRICK':MP.players[active]+' · MATCH: '+MP.called;$('slvshinfo').classList.toggle('hide',!MP.enabled)}
+function mpStatus(){
+  const a=MP.active,lt=n=>LETTERS.slice(0,MP.letters[n]).split('').join(' ')||'–';
+  $('slvshturn').textContent=MP.players[a]+' · '+(MP.stage==='call'?'CALLER':'MATCH');
+  $('slvshdetail').textContent=MP.calledName?(MP.stage==='call'?'LAND: ':'MATCH: ')+MP.calledName:'CALL A TRICK';
+  $('slvshl').textContent='P1 '+lt(0)+'   |   P2 '+lt(1);
+  $('slvshinfo').classList.toggle('hide',!MP.enabled);
+}
 function awardLetter(player,why){MP.letters[player]=Math.min(5,MP.letters[player]+1);MP.lastResult=MP.players[player]+' gets '+LETTERS[MP.letters[player]-1]+'. '+why;}
-function mpAfterRun(r){if(!MP.enabled)return;const player=MP.active;const landed=r&&r.score>0; if(MP.stage==='call'){if(landed){MP.called=r.name;MP.caller=player;MP.active=1-player;MP.stage='match';MP.lastResult=MP.players[player]+' called '+r.name+'. '+MP.players[MP.active]+' must match it.';}else{awardLetter(player,'Failed to land the called trick.');MP.active=1-player;MP.stage='call';}}else{if(landed&&r.name===MP.called){MP.lastResult=MP.players[player]+' matched '+MP.called+'!';MP.active=player;MP.caller=player;MP.stage='call';MP.called='';}else{awardLetter(player,landed?'Landed '+r.name+' instead of '+MP.called+'.':'Failed to land '+MP.called+'.');MP.active=MP.caller;MP.stage='call';MP.called='';}}if(MP.letters[player]>=5){MP.lastResult=MP.players[player]+' spelled SLVSH. '+MP.players[1-player]+' wins!';MP.enabled=false;$('slvshinfo').classList.add('hide');}else mpStatus();$('el').textContent+ (MP.lastResult?' · '+MP.lastResult:'');$('slvshnext').classList.toggle('hide',!MP.enabled);}
+function clearCall(){MP.called='';MP.calledSig='';MP.calledName=''}
+// Both players must land exactly the called trick (compared by trick signature, not by display name).
+function mpAfterRun(r){
+  if(!MP.enabled)return;
+  const player=MP.active,other=1-player,landed=!!(r&&r.score>0),ok=landed&&r.sig===MP.calledSig,called=MP.calledName;
+  let good=ok;
+  if(MP.stage==='call'){
+    if(ok){MP.caller=player;MP.active=other;MP.stage='match';MP.lastResult=MP.players[player]+' landed '+called+'. '+MP.players[other]+' must match it.'}
+    else{awardLetter(player,landed?'Landed '+r.name+' instead of '+called+'.':'Missed '+called+'.');MP.active=other;MP.stage='call';clearCall()}
+  }else{
+    if(ok){MP.lastResult=MP.players[player]+' matched '+called+'!';MP.active=player;MP.caller=player;MP.stage='call';clearCall()}
+    else{awardLetter(player,landed?'Landed '+r.name+' instead of '+called+'.':'Missed '+called+'.');MP.active=MP.caller;MP.stage='call';clearCall()}
+  }
+  const res=$('mpres');res.classList.remove('hide','ok','no');res.classList.add(good?'ok':'no');
+  if(MP.letters[player]>=5){MP.lastResult=MP.players[player]+' spelled SLVSH. '+MP.players[other]+' wins!';MP.enabled=false;$('slvshinfo').classList.add('hide');res.textContent=(good?'✔ ':'✖ ')+MP.lastResult;}
+  else{mpStatus();res.textContent=(good?'✔ ':'✖ ')+MP.lastResult;
+    $('slvshnext').textContent='NEXT: '+MP.players[MP.active]+' · '+(MP.stage==='call'?'CALL A TRICK':'MATCH '+MP.calledName.toUpperCase())}
+  $('slvshnext').classList.toggle('hide',!MP.enabled);$('retry').classList.toggle('hide',MP.enabled);
+}
 const rnd90=a=>Math.round(a/90)*90,devOf=a=>Math.abs(a-rnd90(a));
 
 function startRun(){
@@ -520,30 +570,112 @@ function mount(){
   else fallDown('Missed the rail. Spin to 0°, 90°, 180° or 270° first');
 }
 function fallDown(msg){setGrind(false);setSnow(false);sfx.fail();G.state='fall';G.t=0;G.msg=msg;G.res={name:'Fell',score:0,lines:[msg]};G.burst=true}
-function trickName(Ron,sw,Ro){
-  const a=Math.abs(Ron),o=Math.abs(Ro);
-  if(sw.length===0&&a===180&&o===180)return '2-on 2-off';
-  if(sw.length===1&&sw[0]==='F'&&Ro===270)return 'K-Fed';
-  if(sw.length===1&&sw[0]==='F'&&Ro===450)return 'Super-Fed';
-  if(sw.length===0&&a>=270&&o>=270&&Math.sign(Ron)!==Math.sign(Ro))return Math.min(a,o)+' Pretzel';
-  const parts=[a===0?'50-50':a===180?'2-on':a+' on',...sw.map(s=>s==='F'?'Front swap':'Back swap')];
-  if(o)parts.push(o===180?'2-off':o+' off');
-  return parts.join(' → ');
+// ---------- trick recognition ----------
+// S.ang is clockwise-positive degrees and 0 means the skis point down the rail.
+// Frontside = the chest turns through the downhill direction (0°) first.
+// Backside  = the back turns downhill first, so the chest passes through 180°.
+// Swaps and outs get their front/back type from that geometry, so the same physical
+// trick gets the same name whichever way the phone is rotated.
+const mod360=a=>((a%360)+360)%360;
+function outInfo(Ro,refL){
+  const o=Math.abs(Ro);if(!o)return{o:0,t:'',d:0};
+  const d=Math.sign(Ro);let t='';
+  if(mod360(refL)%180===90){const q=mod360(refL+d*90);t=q===0?'F':q===180?'B':''}
+  return{o,t,d};
+}
+function outName(out){
+  if(out.o<270)return '';
+  if(out.t)return (out.t==='F'?'Front ':'Back ')+(out.o===270?'2':out.o);
+  return out.o+' out';
+}
+function variationOf(onA,onDir,sw,out){
+  if(out.o>=270&&out.t){
+    const last=sw[sw.length-1];
+    if(last&&last.d===out.d){   // the out spin continues the direction of the last swap
+      if(sw.length===1&&last.t==='F'&&out.t==='B')return {270:'K-fed',450:'Super-fed',630:'Super-duper-fed',810:'Future-fed',990:'Super-future-fed'}[out.o]||'';
+      if(sw.length===1&&last.t==='B'&&out.t==='F')return {270:'Britney',450:'Super-Britney'}[out.o]||'';
+      if(sw.length===2&&sw[0].t==='F'&&last.t==='F'&&out.t==='B')return {270:'Illusive',450:'Super-Illusive'}[out.o]||'';
+    }
+    if(!sw.length&&onA>=270&&onDir&&out.d!==onDir)return 'Pretzel';
+  }
+  return '';
+}
+function trickInfo(Ron,sw,Ro,refL){
+  const a=Math.abs(Ron),out=outInfo(Ro,refL),v=variationOf(a,Math.sign(Ron),sw,out);
+  const sig=a+'|'+sw.map(s=>s.t).join('')+'|'+(out.o<=90?'plain':(out.t||'x')+out.o);
+  let name;
+  if(v&&v!=='Pretzel')name=outName(out)+' ('+v+')';
+  else{
+    const parts=[];
+    if(a>=180)parts.push(a+' on');
+    sw.forEach(s=>parts.push(s.t==='F'?'Front swap':s.t==='B'?'Back swap':'Spin'));
+    const on=outName(out);if(on)parts.push(on+(v?' ('+v+')':''));
+    if(!parts.length)parts.push(a===0?'50-50':'Rail slide');
+    name=parts.join(' → ');
+  }
+  return{name,sig,variation:v,a,out,sw};
 }
 function scoreTrick(Ron,sw,Ro,landQ){
-  const a=Math.abs(Ron),o=Math.abs(Ro),L=[];
+  const T=trickInfo(Ron,sw,Ro,G.refL),a=T.a,o=T.out.o,L=[];
   const base=100+Math.round(a*1.2);L.push('On: '+base);
   const sp=sw.length*200;if(sp)L.push('Swaps: '+sp);
-  const op=o?50+Math.round(o*1.5):50;L.push('Off: '+op);
-  const parts=1+sw.length+(o?1:0),mul=1+.25*(parts-1);
+  const op=o>90?50+Math.round(o*1.5):50;L.push('Off: '+op);
+  const parts=1+sw.length+(o>90?1:0),mul=1+.25*(parts-1);
   let tot=Math.round((base+sp+op)*mul);if(parts>1)L.push('Combo ×'+mul.toFixed(2));
-  const name=trickName(Ron,sw,Ro);
-  if(/Pretzel/.test(name)){tot+=200;L.push('Pretzel +200')}
-  if(name==='K-Fed'){tot+=300;L.push('K-Fed +300')}
-  if(name==='Super-Fed'){tot+=500;L.push('Super-Fed +500')}
+  const VB={'K-fed':300,'Britney':300,'Super-fed':500,'Super-Britney':500,'Illusive':400,'Super-Illusive':600,'Pretzel':200};
+  if(T.variation){const b=VB[T.variation]||400;tot+=b;L.push(T.variation+' +'+b)}
   const clean=Math.max(0,1-G.gapTot/Math.max(.1,G.grindT)*1.2),cb=Math.round(clean*100),lb=Math.round(landQ*50);
   tot+=cb+lb;L.push('Clean rail +'+cb,'Landing +'+lb);
-  return{name,score:tot,lines:L};
+  return{name:T.name,score:tot,lines:L,sig:T.sig,variation:T.variation};
+}
+function liveName(){
+  const T=trickInfo(G.Ron,G.swaps,0,G.ref);
+  return (G.swaps.length||T.a>=180)?T.name:'';
+}
+function liveScore(){
+  if(G.state==='slide'||G.state==='done')return G.res?G.res.score:0;
+  if(G.state==='grind'||G.state==='out')return 100+Math.round(Math.abs(G.Ron)*1.2)+G.swaps.length*200;
+  return 0;
+}
+// ---------- SLVSH trick catalogue and call menu ----------
+const TRICKS=[
+ {name:'50-50',grp:'BASICS',sig:'0||plain',alias:['fifty fifty']},
+ {name:'Rail slide',grp:'BASICS',sig:'90||plain',alias:['slide']},
+ {name:'180 on',grp:'SPIN ON',sig:'180||plain'},
+ {name:'270 on',grp:'SPIN ON',sig:'270||plain'},
+ {name:'Front swap',grp:'SWAPS',sig:'90|F|plain',alias:['frontside switch up','fs swap']},
+ {name:'Back swap',grp:'SWAPS',sig:'90|B|plain',alias:['backside switch up','bs swap']},
+ {name:'Front swap → Back swap',grp:'SWAPS',sig:'90|FB|plain'},
+ {name:'Back swap → Front swap',grp:'SWAPS',sig:'90|BF|plain'},
+ {name:'Front 2',grp:'270 OUTS',sig:'90||F270',alias:['front 270','front two']},
+ {name:'Back 2',grp:'270 OUTS',sig:'90||B270',alias:['back 270','back two']},
+ {name:'Back 2 (K-fed)',grp:'NAMED COMBOS',sig:'90|F|B270',alias:['k fed','kfed','front swap back 2']},
+ {name:'Front 2 (Britney)',grp:'NAMED COMBOS',sig:'90|B|F270',alias:['britney','b spears','back swap front 2']},
+ {name:'Back 450 (Super-fed)',grp:'NAMED COMBOS',sig:'90|F|B450',alias:['super fed','superfed']},
+ {name:'Front 450 (Super-Britney)',grp:'NAMED COMBOS',sig:'90|B|F450',alias:['super britney']},
+ {name:'Back 2 (Illusive)',grp:'NAMED COMBOS',sig:'90|FF|B270',alias:['joker','illusive']},
+ {name:'270 on → Back 2 (Pretzel)',grp:'NAMED COMBOS',sig:'270||B270',alias:['pretzel','270 pretzel']}
+];
+const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
+const ALIAS={};TRICKS.forEach(t=>[t.name,...(t.alias||[])].forEach(n=>ALIAS[norm(n)]=t));
+let tmSel=null;
+function tmSelect(t){tmSel=t;$('tmSel').textContent=t?t.name:'Not a trick I know. Pick one from the list.';$('tmGo').disabled=!t;
+  document.querySelectorAll('#tmList .tk').forEach(b=>b.classList.toggle('sel',!!t&&b.dataset.n===t.name))}
+function openTrickMenu(){
+  $('menu').classList.add('hide');$('end').classList.add('hide');$('home').classList.add('hide');
+  $('tmTitle').textContent=MP.players[MP.active]+' · CALL A TRICK';
+  $('tmSub').textContent='Pick the trick you will land. '+MP.players[1-MP.active]+' then has to match that exact trick.';
+  const list=$('tmList');list.innerHTML='';let g='';
+  TRICKS.forEach(t=>{
+    if(t.grp!==g){g=t.grp;const h=document.createElement('div');h.className='tg';h.textContent=g;list.appendChild(h)}
+    const b=document.createElement('button');b.className='tk';b.textContent=t.name;b.dataset.n=t.name;b.onclick=()=>{$('tmCustom').value='';tmSelect(t)};list.appendChild(b);
+  });
+  $('tmCustom').value='';tmSelect(null);$('tmSel').textContent='Pick a trick';$('tm').classList.remove('hide');
+}
+function beginTurn(){
+  try{initAudio()}catch(e){}
+  if(MP.enabled&&MP.stage==='call'&&!MP.calledSig){openTrickMenu();return}
+  try{startRun()}catch(e){console.error(e);status('Could not start run: '+e.message)}
 }
 function land(){
   const dL=Math.abs(S.ang-Math.round(S.ang/180)*180);setSnow(true,G.v);
@@ -560,8 +692,9 @@ function finish(){
   $('end').classList.remove('hide');$('rbar').classList.add('hide');
 }
 function gameStep(dt){
-  if(S.test)S.ang+=S.td*180*dt;
-  if(S.kb)S.ang+=S.kb*240*dt;
+  const tm=S.test?CFG.testMult:1;
+  if(S.test)S.ang+=S.td*CFG.btnSpin*tm*dt;
+  if(S.kb)S.ang+=S.kb*CFG.kbSpin*tm*dt;
   G.t+=dt;const st=G.state;let contact=0;
   if(st==='menu'){pose(8,0,S.ang,0,dt,'menu');placeCam(0,8,0,dt,G.t,'menu');stepParts(spray,dt,6);stepParts(sparks,dt,9);return}
   if(st==='approach'){
@@ -575,7 +708,7 @@ function gameStep(dt){
     if(ok&&!G.wasContact)sfx.mount();G.wasContact=ok;
     if(G.stable>.12){
       const s=rnd90(S.ang),d=s-G.ref;
-      if(Math.abs(d)>=180){const n=Math.round(Math.abs(d)/180);for(let i=0;i<n;i++)G.swaps.push(d>0?'F':'B');sfx.swap()}
+      if(Math.abs(d)>=180){const n=Math.round(Math.abs(d)/180),sg=Math.sign(d);for(let i=0;i<n;i++){const mid=mod360(G.ref+sg*(180*i+90));G.swaps.push({t:mid===0?'F':mid===180?'B':'S',d:sg})}sfx.swap()}
       G.ref=s;
     }
     setGrind(ok,RSPEED,S.rate,ok);
@@ -604,10 +737,10 @@ function gameStep(dt){
 }
 function hud(){
   const o=((rnd90(S.ang)/90%4)+4)%4,ori=['Regular','Sideways','Switch','Sideways'][o],ok=devOf(S.ang)<35;
-  $('ha').textContent=Math.round(S.ang)+'°';
+  $('ha').textContent='ROT '+Math.round(S.ang)+'°';$('hs').textContent=Math.round(liveScore());
   const stt={approach:'APPROACH',grind:ok?'ON RAIL':'SWAPPING',out:'OFF THE RAIL',slide:'LANDED',fall:'FELL'}[G.state]||'';
   const el=$('hst');el.textContent=S.bad?'KEEP THE PHONE FLAT':stt;el.className=G.state==='grind'?(ok?'on':''):G.state==='fall'?'bad':G.state==='slide'?'on':'';
-  $('ht').textContent=G.state==='approach'?'Spin to mount: 0° / 90° / 180° / 270°':G.state==='grind'?ori+' · swaps '+G.swaps.length:G.state==='fall'?G.msg:G.state==='out'?'Keep spinning, land forward or switch':'';
+  $('ht').textContent=G.state==='approach'?'Spin to mount: 0° / 90° / 180° / 270°':G.state==='grind'?(liveName()||ori):G.state==='fall'?G.msg:G.state==='out'?(liveName()?liveName()+' · ':'')+'land forward or switch':'';
   $('hv').textContent=Math.round(G.v*3.6*(G.state==='grind'?RSPEED/SPEED:1))+' km/h';
 }
 
@@ -668,9 +801,9 @@ window.addEventListener('keyup',e=>{
 });
 window.addEventListener('blur',clearKeyboard);
 
-$('singleMode').onclick=()=>{MP.enabled=false;$('home').classList.add('hide');$('menu').classList.remove('hide');$('slvshinfo').classList.add('hide');$('slvshnext').classList.add('hide')};
-$('slvshMode').onclick=()=>{MP.enabled=true;MP.stage='call';MP.caller=0;MP.active=0;MP.letters=[0,0];MP.called='';$('home').classList.add('hide');$('menu').classList.remove('hide');mpStatus();status('Local SLVSH: Player 1 starts by calling a trick.')};
-$('slvshnext').onclick=()=>{if(!MP.enabled)return;try{initAudio()}catch(e){}try{startRun()}catch(e){console.error(e);status('Could not start run: '+e.message)}};
+$('singleMode').onclick=()=>{MP.enabled=false;$('retry').classList.remove('hide');$('mpres').classList.add('hide');$('home').classList.add('hide');$('menu').classList.remove('hide');$('slvshinfo').classList.add('hide');$('slvshnext').classList.add('hide')};
+$('slvshMode').onclick=()=>{MP.enabled=true;MP.stage='call';MP.caller=0;MP.active=0;MP.letters=[0,0];clearCall();$('mpres').classList.add('hide');$('retry').classList.add('hide');$('home').classList.add('hide');$('menu').classList.remove('hide');mpStatus();status('Local SLVSH: Player 1 starts by calling a trick.')};
+$('slvshnext').onclick=()=>{if(!MP.enabled)return;beginTurn()};
 $('enable').onclick=enableSensors;
 $('cal').onclick=()=>{S.ang=0;try{initAudio()}catch(e){}sfx.ui();status('Calibrated. This direction is now 0° (skis straight).')};
 $('sens').oninput=e=>{S.sens=+e.target.value;$('sensv').textContent=S.sens.toFixed(2)};
@@ -680,9 +813,12 @@ $('test').onchange=e=>{S.test=e.target.checked;S.ang=0;$('tl').classList.toggle(
 for(const [id,d] of[['tl',-1],['tr',1]]){const el=$(id);
   el.addEventListener('pointerdown',e=>{e.preventDefault();S.td=d});
   for(const ev of['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>S.td=0)}
-$('start').onclick=()=>{try{initAudio()}catch(e){}try{startRun()}catch(e){console.error(e);status('Could not start run: '+e.message)}};
+$('start').onclick=beginTurn;
+$('tmCustom').oninput=e=>{const q=norm(e.target.value);if(!q){tmSelect(null);$('tmSel').textContent='Pick a trick';return}tmSelect(ALIAS[q]||null)};
+$('tmGo').onclick=()=>{if(!tmSel)return;MP.called=tmSel.name;MP.calledName=tmSel.name;MP.calledSig=tmSel.sig;$('tm').classList.add('hide');mpStatus();try{startRun()}catch(e){console.error(e);status('Could not start run: '+e.message)}};
+$('tmBack').onclick=()=>{$('tm').classList.add('hide');$('menu').classList.remove('hide')};
 $('retry').onclick=startRun;
-$('tomenu').onclick=()=>{G.state='menu';G.z=8;G.y=0;G.tilt=0;mode='play';setLook('play');setGrind(false);setSnow(false);$('menu').classList.add('hide');$('home').classList.remove('hide');$('end').classList.add('hide');$('hud').classList.add('hide');$('ha').classList.add('hide');$('slvshinfo').classList.add('hide')};
+$('tomenu').onclick=()=>{G.state='menu';G.z=8;G.y=0;G.tilt=0;mode='play';setLook('play');setGrind(false);setSnow(false);$('menu').classList.add('hide');$('home').classList.remove('hide');$('end').classList.add('hide');$('hud').classList.add('hide');$('ha').classList.add('hide');$('slvshinfo').classList.add('hide');$('tm').classList.add('hide')};
 $('rep').onclick=()=>{sfx.ui();startReplay()};
 $('rplay').onclick=()=>{if(!RP.play&&RP.t>=G.frames[G.frames.length-1].t){RP.t=0;RP.i=0}RP.play=!RP.play;$('rplay').textContent=RP.play?'⏸':'▶'};
 $('rrest').onclick=()=>{RP.t=0;RP.i=0;RP.play=true;$('rplay').textContent='⏸'};
