@@ -85,7 +85,7 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <label>Interface sound</label><input type="range" id="vu" min="0" max="1" step="0.05" value="0.5">
 <label><input type="checkbox" id="cinegfx" checked> Cinematic graphics in the Cinematic replay (turn off if it lags)</label>
 <label><input type="checkbox" id="test"> Test mode (on-screen buttons instead of motion)</label>
-<p class="s"><b>Computer controls:</b> A/D = spin left/right. W/S = snap 90° left/right. Hold A or D to keep rotating.</p>\n<button id="start">3. Start run</button>
+<p class="s"><b>Computer controls:</b> A/D = spin left/right. W/S = snap 90° left/right. SPACE = jump. Hold A or D to keep rotating.</p><p class="s"><b>Phone controls:</b> rotate to spin, then make a quick upward wrist pop to jump. Keep a secure grip and use a small motion.</p>\n<button id="start">3. Start run</button>
 <p class="s" style="margin-top:10px">How to ride: keep the phone flat and spin it to <b>0°, 90°, 180° or 270°</b> before the rail starts to mount it. On the rail, keep rotating to swap or turn. At the end, keep spinning and land <b>forward or switch</b>. Turn silent mode off to hear the grind.</p>
 </div></div>
 
@@ -106,11 +106,38 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const S={ang:0,rate:0,got:false,test:false,td:0,kb:0,flip:false,sens:1,on:false,la:null,lt:0,bad:false};
+const S={ang:0,rate:0,got:false,test:false,td:0,kb:0,flip:false,sens:1,on:false,motionOn:false,motionBaseY:null,la:null,lt:0,bad:false,lastJump:0};
 const V={rail:.6,snow:.5,ui:.5};
 const RH=.55,RL=14,RAMP=3,SPEED=8,RSPEED=6.5,AIRT=.6;
 
 // ===================== SENSORS: flat spin = heading change =====================
+function triggerJump(source){
+  const now=performance.now();
+  if(!['approach','grind'].includes(G.state))return false;
+  if(now-S.lastJump<700 || G.jumpT>=0)return false;
+  S.lastJump=now;G.jumpT=0;G.jumpSource=source||'motion';G.burst=true;
+  try{if(AC)sfx.ui()}catch(e){}
+  $('ht').textContent='POP! Spin to add rotation';
+  return true;
+}
+function onMotion(e){
+  // DeviceMotion acceleration is gravity-compensated on supported phones.
+  // A quick upward wrist pop creates a short acceleration spike along the
+  // phone's vertical axis. Cooldown prevents one gesture firing repeatedly.
+  const raw=e.acceleration;
+  let vertical;
+  if(raw && Number.isFinite(raw.y))vertical=raw.y;
+  else {
+    const withGravity=e.accelerationIncludingGravity;
+    if(!withGravity || !Number.isFinite(withGravity.y))return;
+    if(S.motionBaseY==null){S.motionBaseY=withGravity.y;return;}
+    vertical=withGravity.y-S.motionBaseY;
+    // Slowly follow gravity so the fallback still works if the phone tilts.
+    S.motionBaseY+=(withGravity.y-S.motionBaseY)*.015;
+  }
+  const other=e.acceleration || e.accelerationIncludingGravity;
+  if(Math.abs(vertical)>2.8 && Math.abs(other.x||0)<7 && Math.abs(other.z||0)<7)triggerJump('motion');
+}
 function onOrient(e){
   // iOS Safari may expose compass heading separately from alpha.
   const heading = Number.isFinite(e.webkitCompassHeading) ? e.webkitCompassHeading : e.alpha;
@@ -134,18 +161,19 @@ async function enableSensors(){
       status('This browser does not provide phone motion. Try Safari on your iPhone.');
       return;
     }
-    if(typeof DeviceOrientationEvent.requestPermission==='function'){
-      const permission=await DeviceOrientationEvent.requestPermission();
-      if(permission!=='granted'){
-        status('Motion permission was not granted. Allow Motion & Orientation Access in Safari settings.');
-        return;
-      }
+    const permissionRequests=[];
+    if(typeof DeviceOrientationEvent.requestPermission==='function')permissionRequests.push(DeviceOrientationEvent.requestPermission());
+    if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function')permissionRequests.push(DeviceMotionEvent.requestPermission());
+    const permissions=await Promise.all(permissionRequests);
+    if(permissions.some(p=>p!=='granted')){
+      status('Motion permission was not granted. Allow Motion & Orientation Access in Safari settings.');
+      return;
     }
-    if(!S.on){
-      window.addEventListener('deviceorientation',onOrient,{capture:true});
-      S.on=true;
+    if(!S.on){window.addEventListener('deviceorientation',onOrient,{capture:true});S.on=true;}
+    if(!S.motionOn && typeof DeviceMotionEvent!=='undefined'){
+      window.addEventListener('devicemotion',onMotion,{capture:true});S.motionOn=true;
     }
-    status('Motion enabled. Keep the phone flat and rotate it.');
+    status('Motion enabled. Rotate to spin; give the phone a quick upward pop to jump.');
     setTimeout(()=>{if(!S.got)status('No motion readings yet. Check Safari Motion & Orientation Access, then tap Enable again.')},1800);
   } catch(e) {
     status('Could not enable motion: '+(e && e.message ? e.message : 'permission error'));
@@ -440,7 +468,7 @@ function placeCam(view,z,y,dt,t,s){
 }
 
 // ===================== GAME =====================
-const G={state:'menu',z:8,y:0,v:0,tt:0,t:0,tilt:0,frames:[],Ron:0,ref:0,refL:0,swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,pa:0,airT:0,res:null,msg:'',wasContact:false,burst:false};
+const G={state:'menu',z:8,y:0,v:0,tt:0,t:0,tilt:0,frames:[],Ron:0,ref:0,refL:0,swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,pa:0,airT:0,jumpT:-1,jumpSource:'',res:null,msg:'',wasContact:false,burst:false};
 let mode='play',view=0,lastF=0;
 const MP={enabled:false,stage:'call',caller:0,active:0,letters:[0,0],called:'',lastResult:'',players:['PLAYER 1','PLAYER 2']};
 const LETTERS='SLVSH';
@@ -453,7 +481,7 @@ function startRun(){
   // Automatically zero the ski heading at the beginning of every run.
   // Reset the sensor baseline too, so the first reading establishes a fresh reference.
   S.ang=0;S.rate=0;S.la=null;S.lt=0;
-  Object.assign(G,{state:'approach',z:26,y:0,v:SPEED,tt:0,t:0,tilt:0,frames:[],swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,res:null,msg:'',burst:false});
+  Object.assign(G,{state:'approach',z:26,y:0,v:SPEED,tt:0,t:0,tilt:0,frames:[],swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,jumpT:-1,jumpSource:'',res:null,msg:'',burst:false});
   mode='play';view=0;setLook('play');$('menu').classList.add('hide');$('end').classList.add('hide');$('rbar').classList.add('hide');
   $('hud').classList.remove('hide');$('ha').classList.remove('hide');if(MP.enabled)mpStatus();cam.position.set(0,3,31);lastView=-1;sfx.ui();
 }
@@ -532,6 +560,14 @@ function gameStep(dt){
     G.tt+=dt;G.tilt=Math.min(1.45,G.t*3);G.y=Math.max(0,G.y-dt*2);G.z-=Math.max(0,3-G.t*3)*dt;if(G.t>1.5)finish();
   }
   const s=G.state;
+  // A pop overlays a short parabolic jump on the current approach/rail height.
+  // The rail/run continues underneath, so spins still count toward the trick.
+  if(G.jumpT>=0 && (s==='approach'||s==='grind')){
+    G.jumpT+=dt;
+    const u=G.jumpT/.72;
+    if(u<1){G.y+=1.05*4*u*(1-u);}
+    else G.jumpT=-1;
+  }else if(s==='fall'||s==='out'||s==='slide'||s==='done')G.jumpT=-1;
   if(s!=='done'&&s!=='menu')G.frames.push({t:G.tt,z:G.z,y:G.y,a:S.ang,tl:G.tilt,c:contact,s});
   emitFx(G.z,G.y,s,contact,G.burst);G.burst=false;stepParts(spray,dt,6);stepParts(sparks,dt,9);
   pose(G.z,G.y,S.ang,G.tilt,dt,s);placeCam(0,G.z,G.y,dt,G.t,s);
@@ -583,6 +619,10 @@ const heldKeys=new Set();
 function clearKeyboard(){heldKeys.clear();S.kb=0}
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
+  if(e.code==='Space'){
+    if(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    e.preventDefault();if(!e.repeat)triggerJump('keyboard');return;
+  }
   if(!['w','a','s','d'].includes(k))return;
   if(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   e.preventDefault();
