@@ -231,7 +231,7 @@ const sfx={
 
 // ===================== 3D SCENE =====================
 const cv=$('gl'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(62,1,.1,320);
 let look='play';
@@ -254,7 +254,7 @@ function genEnv(){
   if(envRT)envRT.dispose();envRT=pm.fromScene(es,0,.1,300);scene.environment=envRT.texture;
 }
 const LOOKS={
-  play:{top:0x6aa5e6,bot:0xe3f0fb,sun:[.45,.75,.5],sunI:.9,sunC:0xffffff,hemi:.95,fog:0xd5e8f7,fn:35,ff:140,exp:1,sh:1024,tm:false,env:.35},
+  play:{top:0x4f91d0,bot:0xd9e9f7,sun:[.45,.75,.5],sunI:.78,sunC:0xfff5e8,hemi:.72,fog:0xc8dbea,fn:32,ff:135,exp:.92,sh:1024,tm:false,env:.35},
   cine:{top:0x2f6fc4,bot:0xffcf9a,sun:[-.62,.3,.5],sunI:2.1,sunC:0xffd0a0,hemi:.45,fog:0xf0d5b8,fn:22,ff:120,exp:1.1,sh:2048,tm:true,env:.8}
 };
 let sunDir=new THREE.Vector3(.45,.75,.5);
@@ -280,7 +280,7 @@ function snowTex(){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(40,40);t.anisotropy=4;return t;
 }
 const stex=snowTex();
-const snowM=new THREE.MeshStandardMaterial({color:0xffffff,map:stex,bumpMap:stex,bumpScale:1.2,roughness:.95,metalness:0});
+const snowM=new THREE.MeshStandardMaterial({color:0xe8f0f7,map:stex,bumpMap:stex,bumpScale:.55,roughness:.98,metalness:0});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),snowM);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
 // scenery: mountain ranges, berms, trees well away from the rail corridor
@@ -322,17 +322,28 @@ for(let z=30;z>-30;z-=6){const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.
 const RH2=RH+.05,alpha=Math.atan(RH2/RAMP);
 const ramp=new THREE.Mesh(new THREE.BoxGeometry(2.6,.3,Math.hypot(RAMP,RH2)),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95}));
 ramp.rotation.x=alpha;ramp.position.set(0,RH2/2-Math.cos(alpha)*.15,RAMP/2-Math.sin(alpha)*.15);ramp.castShadow=ramp.receiveShadow=true;scene.add(ramp);
-const metal=new THREE.MeshStandardMaterial({color:0xd3dae1,metalness:1,roughness:.22});
-const darkM=new THREE.MeshStandardMaterial({color:0x3b4550,metalness:.6,roughness:.5});
+const metal=new THREE.MeshStandardMaterial({color:0x89949e,metalness:.88,roughness:.28});
+const railTop=new THREE.MeshStandardMaterial({color:0xc5d0d8,metalness:.92,roughness:.2});
+const darkM=new THREE.MeshStandardMaterial({color:0x303943,metalness:.72,roughness:.38});
 const rail=new THREE.Group();
-const tube=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,RL,20),metal);tube.rotation.x=Math.PI/2;tube.position.set(0,RH,-RL/2);rail.add(tube);
-for(const f of[.04,.35,.65,.96]){
+// A proper park rail: heavy round steel tube, collars, welded feet and broad base plates.
+const tube=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,RL,16),railTop);tube.rotation.x=Math.PI/2;tube.position.set(0,RH,-RL/2);rail.add(tube);
+const under=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,RL-.18,12),darkM);under.rotation.x=Math.PI/2;under.position.set(0,RH-.025,-RL/2);rail.add(under);
+for(const f of[.035,.18,.36,.54,.72,.9,.965]){
   const z=-RL*f;
-  const fl=new THREE.Mesh(new THREE.BoxGeometry(.18,.02,.1),darkM);fl.position.set(0,RH-.06,z);rail.add(fl);
-  for(const sx of[-1,1]){const l=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,RH+.1,6),darkM);l.position.set(sx*.1,RH/2-.02,z);l.rotation.z=-sx*.18;rail.add(l);
-    const ft=new THREE.Mesh(new THREE.BoxGeometry(.14,.03,.2),darkM);ft.position.set(sx*.2,.015,z);rail.add(ft)}
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.083,.083,.09,12),darkM);collar.rotation.x=Math.PI/2;collar.position.set(0,RH,z);rail.add(collar);
 }
-for(const e of[0,-RL]){const cap=new THREE.Mesh(new THREE.SphereGeometry(.052,10,8),metal);cap.position.set(0,RH,e);rail.add(cap)}
+for(const z of[-.45,-3.1,-5.8,-8.5,-11.2,-13.55]){
+  const foot=new THREE.Group();
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,RH-.08,10),darkM);post.position.y=(RH-.08)/2;foot.add(post);
+  for(const sx of[-1,1]){
+    const brace=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.42,8),metal);brace.position.set(sx*.16,.19,0);brace.rotation.z=-sx*.72;foot.add(brace);
+    const plate=new THREE.Mesh(new THREE.BoxGeometry(.38,.055,.46),darkM);plate.position.set(sx*.16,.035,0);foot.add(plate);
+    for(const bx of[-.11,.11]){const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.018,8),railTop);bolt.position.set(sx*.16+bx,.067,.13);foot.add(bolt)}
+  }
+  foot.position.set(0,0,z);rail.add(foot);
+}
+for(const e of[0,-RL]){const cap=new THREE.Mesh(new THREE.SphereGeometry(.078,12,10),railTop);cap.position.set(0,RH,e);rail.add(cap)}
 rail.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(rail);
 
 // ---------- skier with a real leg/arm rig ----------
@@ -348,6 +359,10 @@ function buildSkier(){
     const tip=box(.1,.025,.32,orange);tip.position.set(0,.045,-.9);tip.rotation.x=.45;sg.add(tip);
     const tail=box(.1,.025,.22,orange);tail.position.set(0,.03,.82);tail.rotation.x=-.3;sg.add(tail);
     const st=box(.03,.004,1.3,jacket2);st.position.set(0,.016,0);sg.add(st);
+    const edge=box(.012,.012,1.48,metalM);edge.position.set(.054,.012,0);sg.add(edge);
+    const topArt=box(.07,.008,.52,orange);topArt.position.set(0,.032,-.42);sg.add(topArt);
+    const binding=box(.16,.07,.24,metalM);binding.position.set(0,.09,.03);sg.add(binding);
+    const heel=box(.14,.055,.12,bootM);heel.position.set(0,.13,.17);sg.add(heel);
     for(const bz of[-.14,.16]){const bd=box(.12,.04,.1,metalM);bd.position.set(0,.045,bz);sg.add(bd)}
     const sole=box(.13,.05,.34,bootM);sole.position.set(0,.09,.01);sg.add(sole);
     const shell=box(.12,.17,.27,bootM);shell.position.set(0,.2,.02);sg.add(shell);
@@ -367,6 +382,18 @@ function buildSkier(){
   const hel=new THREE.Mesh(new THREE.SphereGeometry(.14,16,10,0,Math.PI*2,0,Math.PI*.6),M(0xf5f7fa,.25,.1));hel.position.y=.75;torso.add(hel);
   const gog=box(.2,.07,.06,M(0x2b6fd6,.1,.9));gog.position.set(0,.75,-.12);torso.add(gog);
   const strap=cyl(.118,.118,.05,M(0x14181d),12);strap.position.y=.75;torso.add(strap);
+  // Helmet shell, visor rim, goggle lens and jacket construction details.
+  const helmet=M(0xff6a24,.24,.12),lens=M(0x172b43,.16,.72),trim=M(0xe8edf2,.38,.25);
+  const shell=new THREE.Mesh(new THREE.SphereGeometry(.145,18,12,0,Math.PI*2,0,Math.PI*.56),helmet);shell.position.set(0,.79,.005);torso.add(shell);
+  const visor=new THREE.Mesh(new THREE.BoxGeometry(.225,.075,.035),lens);visor.position.set(0,.755,-.125);torso.add(visor);
+  const visorTop=new THREE.Mesh(new THREE.BoxGeometry(.24,.018,.045),trim);visorTop.position.set(0,.799,-.12);torso.add(visorTop);
+  const zip=new THREE.Mesh(new THREE.BoxGeometry(.012,.38,.012),trim);zip.position.set(0,.31,-.184);torso.add(zip);
+  const chestPanel=new THREE.Mesh(new THREE.BoxGeometry(.29,.16,.014),M(0x1260bd,.62));chestPanel.position.set(0,.48,-.187);torso.add(chestPanel);
+  const badge=new THREE.Mesh(new THREE.BoxGeometry(.095,.055,.018),M(0xff8a32,.4));badge.position.set(.105,.48,-.199);torso.add(badge);
+  for(const sx of[-1,1]){
+    const pocket=new THREE.Mesh(new THREE.BoxGeometry(.07,.11,.014),M(0x1559a7,.65));pocket.position.set(sx*.145,.2,-.17);torso.add(pocket);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.057,.057,.075,10),trim);cuff.position.set(sx*.25,.12,0);torso.add(cuff);
+  }
   for(const sx of[-1,1]){
     const up=new THREE.Group();up.position.set(sx*.25,.55,0);torso.add(up);
     const ua=cyl(.055,.05,.3,jacket);ua.position.y=-.15;up.add(ua);
@@ -375,6 +402,8 @@ function buildSkier(){
     const gl=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),glove);gl.position.y=-.27;el.add(gl);
     const pole=cyl(.011,.011,1.15,M(0x9aa3ad,.3,.8),6);pole.position.set(0,-.27,0);el.add(pole);
     const pg=new THREE.Group();pg.position.y=-.27;el.add(pg);pg.add(pole);pole.position.y=-.55;
+    const basket=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.018,10),orange);basket.position.y=-.94;pg.add(basket);
+    const grip=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.13,8),bootM);grip.position.y=-.055;pg.add(grip);
     J.arms.push({up,el,pg,sx});
   }
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.rotation.order='YXZ';g.userData=J;return g;
