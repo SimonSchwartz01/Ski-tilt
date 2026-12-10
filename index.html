@@ -85,7 +85,7 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <label>Interface sound</label><input type="range" id="vu" min="0" max="1" step="0.05" value="0.5">
 <label><input type="checkbox" id="cinegfx" checked> Cinematic graphics in the Cinematic replay (turn off if it lags)</label>
 <label><input type="checkbox" id="test"> Test mode (on-screen buttons instead of motion)</label>
-<button id="start">3. Start run</button>
+<p class="s"><b>Computer controls:</b> A/D = spin left/right. W/S = snap 90° left/right. Hold A or D to keep rotating.</p>\n<button id="start">3. Start run</button>
 <p class="s" style="margin-top:10px">How to ride: keep the phone flat and spin it to <b>0°, 90°, 180° or 270°</b> before the rail starts to mount it. On the rail, keep rotating to swap or turn. At the end, keep spinning and land <b>forward or switch</b>. Turn silent mode off to hear the grind.</p>
 </div></div>
 
@@ -106,32 +106,50 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const S={ang:0,rate:0,got:false,test:false,td:0,flip:false,sens:1,on:false,la:null,lt:0,bad:false};
+const S={ang:0,rate:0,got:false,test:false,td:0,kb:0,flip:false,sens:1,on:false,la:null,lt:0,bad:false};
 const V={rail:.6,snow:.5,ui:.5};
 const RH=.55,RL=14,RAMP=3,SPEED=8,RSPEED=6.5,AIRT=.6;
 
 // ===================== SENSORS: flat spin = heading change =====================
 function onOrient(e){
-  if(e.alpha==null)return;
+  // iOS Safari may expose compass heading separately from alpha.
+  const heading = Number.isFinite(e.webkitCompassHeading) ? e.webkitCompassHeading : e.alpha;
+  if(heading==null || !Number.isFinite(heading)) return;
   const now=performance.now();
   S.bad=Math.abs(e.beta||0)>50||Math.abs(e.gamma||0)>50;
-  if(S.la==null){S.la=e.alpha;S.lt=now;S.got=true;return}
-  let d=e.alpha-S.la;if(d>180)d-=360;if(d<-180)d+=360;
-  const dt=Math.max(.001,Math.min((now-S.lt)/1000,.1));S.la=e.alpha;S.lt=now;S.got=true;
+  if(S.la==null){S.la=heading;S.lt=now;S.got=true;return}
+  let d=heading-S.la;
+  if(d>180)d-=360;
+  if(d<-180)d+=360;
+  const dt=Math.max(.001,Math.min((now-S.lt)/1000,.1));
+  S.la=heading;S.lt=now;S.got=true;
   S.rate=Math.abs(d/dt)<2?0:d/dt;
   if(S.rate)S.ang+=(S.flip?1:-1)*d*S.sens;
 }
 function status(t){$('status').textContent=t}
 async function enableSensors(){
-  try{initAudio()}catch(e){status('Sound could not start, but motion can still work. Check that Safari is not muted.')}
-  try{
-    if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
-      if(await DeviceOrientationEvent.requestPermission()!=='granted'){status('Motion was blocked. Use Test mode, or clear this site data in Safari and try again.');return}
+  try { initAudio(); } catch(e) { status('Sound unavailable; motion will still work.'); }
+  try {
+    if(typeof DeviceOrientationEvent==='undefined'){
+      status('This browser does not provide phone motion. Try Safari on your iPhone.');
+      return;
     }
-  }catch(e){status('Motion blocked. Use Test mode below.');return}
-  if(!S.on){addEventListener('deviceorientation',onOrient);S.on=true}
-  status('Motion enabled. Keep the phone flat and spin it. The angle above should follow.');
-  setTimeout(()=>{if(!S.got)status('No motion data yet. If it stays at 0°, use Test mode below.')},1800);
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+      const permission=await DeviceOrientationEvent.requestPermission();
+      if(permission!=='granted'){
+        status('Motion permission was not granted. Allow Motion & Orientation Access in Safari settings.');
+        return;
+      }
+    }
+    if(!S.on){
+      window.addEventListener('deviceorientation',onOrient,{capture:true});
+      S.on=true;
+    }
+    status('Motion enabled. Keep the phone flat and rotate it.');
+    setTimeout(()=>{if(!S.got)status('No motion readings yet. Check Safari Motion & Orientation Access, then tap Enable again.')},1800);
+  } catch(e) {
+    status('Could not enable motion: '+(e && e.message ? e.message : 'permission error'));
+  }
 }
 
 // ===================== AUDIO (soft synthesized) =====================
@@ -437,7 +455,7 @@ function startRun(){
   S.ang=0;S.rate=0;S.la=null;S.lt=0;
   Object.assign(G,{state:'approach',z:26,y:0,v:SPEED,tt:0,t:0,tilt:0,frames:[],swaps:[],grindT:0,contT:0,gapT:0,gapTot:0,stable:0,res:null,msg:'',burst:false});
   mode='play';view=0;setLook('play');$('menu').classList.add('hide');$('end').classList.add('hide');$('rbar').classList.add('hide');
-  $('hud').classList.remove('hide');$('ha').classList.remove('hide');mpStatus();cam.position.set(0,3,31);lastView=-1;sfx.ui();
+  $('hud').classList.remove('hide');$('ha').classList.remove('hide');if(MP.enabled)mpStatus();cam.position.set(0,3,31);lastView=-1;sfx.ui();
 }
 function mount(){
   const a=S.ang;
@@ -486,6 +504,7 @@ function finish(){
 }
 function gameStep(dt){
   if(S.test)S.ang+=S.td*180*dt;
+  if(S.kb)S.ang+=S.kb*240*dt;
   G.t+=dt;const st=G.state;let contact=0;
   if(st==='menu'){pose(8,0,S.ang,0,dt,'menu');placeCam(0,8,0,dt,G.t,'menu');stepParts(spray,dt,6);stepParts(sparks,dt,9);return}
   if(st==='approach'){
@@ -559,9 +578,30 @@ function frame(t){
   if(!$('menu').classList.contains('hide'))$('live').textContent=Math.round(S.ang)+'°'+(S.got||S.test?'':'  (no motion yet)')+(S.bad?'  keep it flat':'');
   R.render(scene,cam);requestAnimationFrame(frame);
 }
+// Keyboard testing: A/D spin continuously; W/S snap a quarter-turn.
+const heldKeys=new Set();
+function clearKeyboard(){heldKeys.clear();S.kb=0}
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(!['w','a','s','d'].includes(k))return;
+  if(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  e.preventDefault();
+  if((k==='w'||k==='s')&&!e.repeat){
+    S.ang += k==='w' ? 90 : -90;
+    S.got=true;
+  }
+  heldKeys.add(k);
+  S.kb=((heldKeys.has('d')?1:0)+(heldKeys.has('s')?1:0))-((heldKeys.has('a')?1:0)+(heldKeys.has('w')?1:0));
+});
+window.addEventListener('keyup',e=>{
+  heldKeys.delete(e.key.toLowerCase());
+  S.kb=((heldKeys.has('d')?1:0)+(heldKeys.has('s')?1:0))-((heldKeys.has('a')?1:0)+(heldKeys.has('w')?1:0));
+});
+window.addEventListener('blur',clearKeyboard);
+
 $('singleMode').onclick=()=>{MP.enabled=false;$('home').classList.add('hide');$('menu').classList.remove('hide');$('slvshinfo').classList.add('hide');$('slvshnext').classList.add('hide')};
 $('slvshMode').onclick=()=>{MP.enabled=true;MP.stage='call';MP.caller=0;MP.active=0;MP.letters=[0,0];MP.called='';$('home').classList.add('hide');$('menu').classList.remove('hide');mpStatus();status('Local SLVSH: Player 1 starts by calling a trick.')};
-$('slvshnext').onclick=()=>{if(!MP.enabled)return;try{initAudio()}catch(e){}startRun()};
+$('slvshnext').onclick=()=>{if(!MP.enabled)return;try{initAudio()}catch(e){}try{startRun()}catch(e){console.error(e);status('Could not start run: '+e.message)}};
 $('enable').onclick=enableSensors;
 $('cal').onclick=()=>{S.ang=0;try{initAudio()}catch(e){}sfx.ui();status('Calibrated. This direction is now 0° (skis straight).')};
 $('sens').oninput=e=>{S.sens=+e.target.value;$('sensv').textContent=S.sens.toFixed(2)};
@@ -571,7 +611,7 @@ $('test').onchange=e=>{S.test=e.target.checked;S.ang=0;$('tl').classList.toggle(
 for(const [id,d] of[['tl',-1],['tr',1]]){const el=$(id);
   el.addEventListener('pointerdown',e=>{e.preventDefault();S.td=d});
   for(const ev of['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>S.td=0)}
-$('start').onclick=()=>{try{initAudio()}catch(e){}startRun()};
+$('start').onclick=()=>{try{initAudio()}catch(e){}try{startRun()}catch(e){console.error(e);status('Could not start run: '+e.message)}};
 $('retry').onclick=startRun;
 $('tomenu').onclick=()=>{G.state='menu';G.z=8;G.y=0;G.tilt=0;mode='play';setLook('play');setGrind(false);setSnow(false);$('menu').classList.add('hide');$('home').classList.remove('hide');$('end').classList.add('hide');$('hud').classList.add('hide');$('ha').classList.add('hide');$('slvshinfo').classList.add('hide')};
 $('rep').onclick=()=>{sfx.ui();startReplay()};
