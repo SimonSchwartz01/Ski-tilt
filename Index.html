@@ -90,7 +90,7 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <div id="live">0°</div>
 <label>Sensitivity: <span id="sensv">1.00</span>×</label>
 <input type="range" id="sens" min="0.5" max="1.6" step="0.05" value="1">
-<label><input type="checkbox" id="flip"> Flip direction (if the skis turn the wrong way)</label>
+<label><input type="checkbox" id="flip" checked> Flip direction (if the skis turn the wrong way)</label>
 <button id="cal" class="g">2. Calibrate: set 0° here</button>
 <label>Rail sound</label><input type="range" id="vr" min="0" max="1" step="0.05" value="0.6">
 <label>Ski and snow sound</label><input type="range" id="vs" min="0" max="1" step="0.05" value="0.5">
@@ -132,7 +132,7 @@ body.cine #gl{filter:contrast(1.08) saturate(1.15)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const S={ang:0,rate:0,got:false,test:false,td:0,kb:0,flip:false,sens:1,on:false,motionOn:false,motionBaseY:null,la:null,lt:0,bad:false,lastJump:0};
+const S={ang:0,rate:0,got:false,test:false,td:0,kb:0,flip:true,sens:1,on:false,motionOn:false,motionBaseY:null,la:null,lt:0,bad:false,lastJump:0};
 const V={rail:.6,snow:.5,ui:.5};
 // Easy-to-edit tuning. testMult only applies while Test mode is ticked and affects
 // the on-screen buttons, WASD and phone rotation, so normal play is unchanged.
